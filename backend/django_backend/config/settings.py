@@ -150,7 +150,7 @@ USE_TZ = True
 
 # US personal auto rating (apps/policies/services/rating.py). The tables and state
 # rules live in config/us_rating.py; every figure there is marked SPEC or PLACEHOLDER.
-from .us_rating import US_RATING_TABLES, US_STATE_RULES  # noqa: E402
+from .us_rating import US_RATING_TABLES, US_STATE_RULES  # noqa: E402, F401 (read as settings.US_*)
 
 CLAIM_ANNUAL_DEPRECIATION_RATE = os.environ.get('CLAIM_ANNUAL_DEPRECIATION_RATE', '0.05')
 CLAIM_MAX_DEPRECIATION_RATE = os.environ.get('CLAIM_MAX_DEPRECIATION_RATE', '0.80')
