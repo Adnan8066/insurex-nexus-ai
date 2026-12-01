@@ -62,7 +62,7 @@ pipeline {
                     // Check the report itself so this gate consistently fails only on
                     // high or critical vulnerabilities, while still failing on audit errors.
                     bat '''
-                        npm audit --json > npm-audit-report.json
+                        call npm audit --json > npm-audit-report.json
                         node -e "const fs = require('fs'); let report; try { report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8')); } catch (error) { console.error('npm audit did not return valid JSON:', error.message); process.exit(2); } const counts = report.metadata && report.metadata.vulnerabilities; if (report.error || !counts) { console.error('npm audit failed:', JSON.stringify(report.error || report)); process.exit(2); } console.log('npm audit vulnerabilities:', JSON.stringify(counts)); if ((counts.high || 0) + (counts.critical || 0) > 0) process.exit(1); fs.unlinkSync('npm-audit-report.json');"
                     '''
                 }
