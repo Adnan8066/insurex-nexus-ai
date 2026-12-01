@@ -66,6 +66,36 @@ class ModelInputTests(TestCase):
         self.assertAlmostEqual(row['policy_annual_premium'], 1000 / 83)
         self.assertEqual(row['incident_severity'], 'Trivial Damage')
 
+    def test_total_loss_input_uses_vehicle_value_and_age(self):
+        from datetime import date
+
+        customer, policy, vehicle = make_customer_records('acv', 'VINACV00000000001')
+        vehicle.year, vehicle.msrp, vehicle.segment = 2020, Decimal('30000'), 'suv_mid'
+        vehicle.save()
+        claim = Claim.objects.create(
+            claim_number='CLM-A00001', customer=customer, policy=policy, vehicle=vehicle,
+            incident_date=date(2026, 6, 1), incident_type='theft', incident_severity='major',
+            location='Somewhere', number_of_vehicles=1, police_report=True, claim_amount=Decimal('9000'),
+        )
+        row = claim_model_input(claim)['total_loss_input']
+        self.assertEqual(row['incident_type'], 'theft')
+        self.assertEqual(row['vehicle_age'], 6)
+        self.assertAlmostEqual(row['estimated_acv'], 30000 * 0.85 ** 6, places=1)
+        self.assertEqual((row['segment'], row['police_report'], row['injuries']), ('suv_mid', 1, 0))
+
+    def test_seeded_dataset_rows_are_mapped_for_the_total_loss_model(self):
+        from ml_service import _total_loss_input
+
+        row = _total_loss_input({
+            'incident_type': 'Vehicle Theft', 'number_of_vehicles_involved': 1, 'auto_year': 2010,
+            'incident_date': '2015-01-25', 'bodily_injuries': 2, 'police_report_available': 'YES',
+        })
+        self.assertEqual((row['incident_type'], row['vehicle_age'], row['injuries'], row['police_report']),
+                         ('theft', 5, 1, 1))
+        # No MSRP on file: a typical price, so the value still falls with the car's age.
+        self.assertEqual(row['msrp'], 29900)
+        self.assertAlmostEqual(row['estimated_acv'], 29900 * 0.85 ** 5, places=1)
+
 
 class ScoreReasonTests(TestCase):
     def test_only_values_that_raise_the_score_are_reasons(self):

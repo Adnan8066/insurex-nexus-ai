@@ -18,7 +18,9 @@ Labels:
 """
 import argparse
 import json
+import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
@@ -27,17 +29,10 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-CATEGORICAL = [
-    'state', 'channel', 'payment_plan', 'reported_by', 'report_channel', 'loss_cause',
-    'loss_location_type', 'fault_indicator', 'segment', 'declared_usage',
-]
-
-# Never used as features: settled amounts, statuses and outcomes are only known after the
-# claim is handled, so using them would leak the answer.
-LEAKY_COLUMNS = {
-    'paid_total', 'reserve_total', 'incurred_total', 'recovery_total', 'net_incurred',
-    'claim_status', 'closed_date', 'total_loss_flag', 'attorney_represented',
-}
+# The feature code is shared with the app (django_backend/common/fraud_features.py), so a claim
+# scored in the app gets exactly the inputs the model was trained on.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'django_backend'))
+from common.fraud_features import CATEGORICAL, FEATURE_COLUMNS, FEATURE_SET_VERSION, build_features as build_model_inputs, lumora_raw_frames  # noqa: E402
 
 
 def read_table(data_dir, name, columns=None):
@@ -50,100 +45,12 @@ def read_table(data_dir, name, columns=None):
     raise FileNotFoundError(f'Missing table {name} (.parquet or .csv) in {data_dir}')
 
 
-def zip3(series):
-    return series.astype('string').str.zfill(5).str[:3]
-
-
 def build_features(data_dir):
-    claims = read_table(data_dir, 'claims')
-    claims = claims.drop(columns=[c for c in LEAKY_COLUMNS if c in claims.columns])
-    for col in ('loss_datetime', 'report_datetime'):
-        claims[col] = pd.to_datetime(claims[col])
-
-    terms = read_table(data_dir, 'policy_terms', [
-        'term_id', 'renewal_seq', 'new_business_flag', 'term_start', 'term_end', 'channel', 'state',
-        'garaging_zip', 'payment_plan', 'prior_lapse_days', 'bind_datetime', 'n_vehicles',
-        'nsf_payment_count', 'pip_limit', 'medpay_limit', 'um_flag',
-    ])
-    for col in ('term_start', 'term_end', 'bind_datetime'):
-        terms[col] = pd.to_datetime(terms[col])
-
-    vehicles = read_table(data_dir, 'vehicles', [
-        'vehicle_id', 'model_year', 'segment', 'msrp', 'adas_equipped', 'lienholder_flag',
-        'declared_usage', 'declared_annual_miles', 'garaging_zip',
-    ]).rename(columns={'garaging_zip': 'vehicle_garaging_zip'})
-
-    features = read_table(data_dir, 'claim_features', [
-        'claim_id', 'coverage', 'claimant_id', 'claimant_role', 'attorney_id',
-        'attorney_retained_date', 'loss_amount', 'acv', 'rental_days',
-    ])
-    features['attorney_retained_date'] = pd.to_datetime(features['attorney_retained_date'])
-
-    df = claims.merge(terms, on='term_id', how='left').merge(vehicles, on='vehicle_id', how='left')
-
-    # Policy timing: losses soon after binding or right before the term ends are classic signals.
-    df['days_bind_to_loss'] = (df.loss_datetime - df.bind_datetime).dt.total_seconds() / 86400
-    df['days_term_start_to_loss'] = (df.loss_datetime - df.term_start).dt.days
-    df['days_loss_to_term_end'] = (df.term_end - df.loss_datetime).dt.days
-
-    # Reporting: late reports and night or weekend losses.
-    df['report_lag_hours'] = (df.report_datetime - df.loss_datetime).dt.total_seconds() / 3600
-    df['loss_hour'] = df.loss_datetime.dt.hour
-    df['loss_weekday'] = df.loss_datetime.dt.weekday
-    df['is_night'] = df.loss_hour.isin([0, 1, 2, 3, 4, 5, 23]).astype(int)
-    df['is_catastrophe'] = df.catastrophe_code.notna() & (df.catastrophe_code.astype('string') != '')
-
-    # Mileage: odometer far above what the declared annual miles suggest.
-    vehicle_age = (df.loss_datetime.dt.year - df.model_year).clip(lower=0) + 0.5
-    expected_miles = df.declared_annual_miles * vehicle_age
-    df['odometer_vs_declared'] = df.odometer_at_loss / expected_miles.replace(0, np.nan)
-    df['vehicle_age'] = vehicle_age
-
-    # Geography: loss away from where the car is garaged.
-    df['loss_state_differs'] = (df.loss_state != df.state).astype(int)
-    df['loss_zip3_differs'] = (zip3(df.loss_zip) != zip3(df.vehicle_garaging_zip)).astype(int)
-
-    # History: prior claims by the same customer and vehicle (within the data window).
-    df = df.sort_values('loss_datetime')
-    df['prior_claims_customer'] = df.groupby('customer_id').cumcount()
-    df['prior_claims_vehicle'] = df.groupby('vehicle_id').cumcount()
-    prev = df.groupby('customer_id').loss_datetime.shift()
-    df['days_since_prev_claim'] = (df.loss_datetime - prev).dt.days
-
-    # Claim composition, from the coverage-level features.
-    is_injury = features.coverage.isin(['BI', 'PIP', 'MEDPAY', 'UMBI'])
-    agg = features.assign(is_injury=is_injury).groupby('claim_id').agg(
-        n_features=('coverage', 'size'),
-        n_injury_features=('is_injury', 'sum'),
-        n_claimants=('claimant_id', 'nunique'),
-        claimed_amount=('loss_amount', 'sum'),
-        max_acv=('acv', 'max'),
-        rental_days=('rental_days', 'sum'),
-        first_attorney_date=('attorney_retained_date', 'min'),
-    ).reset_index()
-    df = df.merge(agg, on='claim_id', how='left')
-    attorney_days = (df.first_attorney_date - df.report_datetime).dt.days
-    df['attorney_within_30d'] = (attorney_days <= 30).astype(int)
-    df['claimed_vs_msrp'] = df.claimed_amount / df.msrp.replace(0, np.nan)
-
-    for col in ('operator_listed', 'police_report_flag', 'new_business_flag', 'adas_equipped',
-                'lienholder_flag', 'um_flag', 'is_catastrophe'):
-        df[col] = df[col].astype('boolean').fillna(False).astype(int)
-    for col in CATEGORICAL:
-        df[col] = df[col].astype('string').fillna('NA').astype('category')
-
-    feature_columns = [
-        'days_bind_to_loss', 'days_term_start_to_loss', 'days_loss_to_term_end', 'renewal_seq',
-        'new_business_flag', 'prior_lapse_days', 'nsf_payment_count', 'n_vehicles', 'pip_limit',
-        'medpay_limit', 'um_flag', 'report_lag_hours', 'loss_hour', 'loss_weekday', 'is_night',
-        'is_catastrophe', 'vehicles_involved', 'occupants_in_vehicle', 'police_report_flag',
-        'operator_listed', 'operator_age', 'odometer_vs_declared', 'vehicle_age', 'msrp',
-        'adas_equipped', 'lienholder_flag', 'loss_state_differs', 'loss_zip3_differs',
-        'prior_claims_customer', 'prior_claims_vehicle', 'days_since_prev_claim', 'n_features',
-        'n_injury_features', 'n_claimants', 'claimed_amount', 'claimed_vs_msrp', 'max_acv',
-        'rental_days', 'attorney_within_30d',
-    ] + CATEGORICAL
-    return df, feature_columns
+    raw, lines = lumora_raw_frames(lambda name, columns: read_table(data_dir, name, columns))
+    features = build_model_inputs(raw, lines)
+    df = features.join(raw.set_index('claim_id')[['report_datetime']]).reset_index()
+    df['report_datetime'] = pd.to_datetime(df.report_datetime)
+    return df, list(FEATURE_COLUMNS)
 
 
 def rule_points(df):
@@ -180,6 +87,10 @@ def main():
     parser.add_argument('--label', choices=['truth', 'siu'], default='truth')
     parser.add_argument('--capacity', type=float, default=0.016, help='Share of claims SIU can review (default 1.6%%)')
     parser.add_argument('--test-share', type=float, default=0.25, help='Latest share of claims held out for testing')
+    parser.add_argument('--moderate-share', type=float, default=0.08,
+                        help='Share of claims banded moderate risk or above (default 8%%)')
+    parser.add_argument('--promote', action='store_true',
+                        help='Also install the model for the app (backend/ml/models/lumora_fraud.joblib)')
     args = parser.parse_args()
     started = time.time()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -225,7 +136,7 @@ def main():
     rules = rule_points(test)
     any_flag = rules > 0
     report = {
-        'data': str(args.data), 'label': args.label, 'capacity': args.capacity,
+        'data': str(args.data), 'label': args.label, 'feature_set': FEATURE_SET_VERSION, 'capacity': args.capacity,
         'claims': len(df), 'train_claims': len(train), 'test_claims': len(test),
         'test_fraud_rate': round(float(y_test.mean()), 4),
         'model': {
@@ -246,9 +157,27 @@ def main():
     importance = importance.sort_values('gain', ascending=False)
     report['top_features'] = importance.head(15).feature.tolist()
 
-    joblib.dump({'model': model, 'features': feature_columns, 'categorical': CATEGORICAL}, args.out / 'lumora_fraud.joblib')
+    # The app shows a 0-100 score banded at 30 (moderate) and 65 (high). Map the model's probability so
+    # the share of claims SIU can review lands in the high band and --moderate-share in moderate or above.
+    # The cut-offs are score quantiles on the newest claims, so no labels are used to set them.
+    report['score_scale'] = {
+        'high_probability': round(float(np.quantile(model_scores, 1 - args.capacity)), 6),
+        'moderate_probability': round(float(np.quantile(model_scores, 1 - args.moderate_share)), 6),
+        'high_score': 65, 'moderate_score': 30,
+        'high_share': args.capacity, 'moderate_share': args.moderate_share,
+    }
+    report['trained_at'] = datetime.now(timezone.utc).isoformat()
+    artifact = {'model': model, 'features': feature_columns, 'categorical': CATEGORICAL,
+                'feature_set': FEATURE_SET_VERSION, 'label': args.label, 'score_scale': report['score_scale'],
+                'trained_at': report['trained_at'], 'metrics': {'model': report['model'], 'rules': report['rules']}}
+    joblib.dump(artifact, args.out / 'lumora_fraud.joblib')
     importance.to_csv(args.out / 'feature_importance.csv', index=False)
     (args.out / 'report.json').write_text(json.dumps(report, indent=2))
+    if args.promote:
+        models_dir = Path(__file__).resolve().parents[1] / 'models'
+        joblib.dump(artifact, models_dir / 'lumora_fraud.joblib')
+        (models_dir / 'lumora_fraud_report.json').write_text(json.dumps(report, indent=2))
+        print(f'Installed for the app: {models_dir / "lumora_fraud.joblib"}')
 
     m, r = report['model'], report['rules']
     print(f"\nTest set: {len(test):,} claims, fraud rate {report['test_fraud_rate']:.1%}")

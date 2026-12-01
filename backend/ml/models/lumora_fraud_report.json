@@ -1,0 +1,59 @@
+{
+  "data": "data\\us\\lumora_full",
+  "label": "truth",
+  "feature_set": "lumora-fraud-v1",
+  "capacity": 0.016,
+  "claims": 148020,
+  "train_claims": 111015,
+  "test_claims": 37005,
+  "test_fraud_rate": 0.0703,
+  "model": {
+    "roc_auc": 0.8897,
+    "pr_auc": 0.4745,
+    "at_capacity": {
+      "reviewed_claims": 592,
+      "precision": 0.7787,
+      "recall": 0.1772,
+      "fraud_dollars_found_share": 0.383
+    }
+  },
+  "rules": {
+    "roc_auc": 0.6108,
+    "any_flag_share": 0.3271,
+    "any_flag_precision": 0.1119,
+    "any_flag_recall": 0.521,
+    "at_capacity": {
+      "reviewed_claims": 592,
+      "precision": 0.2078,
+      "recall": 0.0473,
+      "fraud_dollars_found_share": 0.0901
+    }
+  },
+  "seconds": 11.6,
+  "top_features": [
+    "claimed_amount",
+    "reported_by",
+    "loss_cause",
+    "claimed_vs_msrp",
+    "state",
+    "operator_age",
+    "attorney_within_30d",
+    "report_lag_hours",
+    "days_bind_to_loss",
+    "max_acv",
+    "loss_hour",
+    "odometer_vs_declared",
+    "days_since_prev_claim",
+    "nsf_payment_count",
+    "msrp"
+  ],
+  "score_scale": {
+    "high_probability": 0.908814,
+    "moderate_probability": 0.716574,
+    "high_score": 65,
+    "moderate_score": 30,
+    "high_share": 0.016,
+    "moderate_share": 0.08
+  },
+  "trained_at": "2026-12-01T06:21:46.659882+00:00"
+}

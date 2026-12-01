@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-11-23T09:44:16.415762+00:00",
+  "trained_at": "2026-11-30T09:31:24.221876+00:00",
   "datasets": {
     "insurance_claims": {
       "file": "insurance_claims.csv",
@@ -8,11 +8,15 @@
     "fraud_oracle": {
       "file": "fraud_oracle.csv",
       "rows": 15420
+    },
+    "lumora": {
+      "directory": "lumora_full",
+      "rows": 128055
     }
   },
   "targets": {
     "repair_cost": "vehicle_claim",
-    "total_loss": "incident_severity equals Total Loss (proxy; see data audit)",
+    "total_loss": "Lumora total_loss_flag on claims with damage to the insured vehicle (repair cost >= 75% of ACV, or unrecovered theft)",
     "insurance_fraud": "fraud_reported equals Y",
     "fraud_oracle_fraud": "FraudFound_P equals 1"
   },
@@ -172,18 +176,14 @@
       "auto_year"
     ],
     "total_loss": [
-      "age",
-      "policy_deductable",
-      "policy_annual_premium",
       "incident_type",
-      "number_of_vehicles_involved",
-      "property_damage",
-      "bodily_injuries",
-      "witnesses",
-      "police_report_available",
-      "auto_make",
-      "auto_model",
-      "auto_year"
+      "segment",
+      "vehicles_involved",
+      "vehicle_age",
+      "msrp",
+      "estimated_acv",
+      "injuries",
+      "police_report"
     ],
     "fraud_oracle_fraud": [
       "Month",
@@ -270,6 +270,7 @@
   },
   "decision_thresholds": {
     "insurance_fraud": 0.5,
+    "total_loss": 0.301635,
     "fraud_oracle_fraud": 0.1
   },
   "metrics": [
@@ -288,6 +289,7 @@
         "tp": 36
       },
       "decision_threshold": 0.5,
+      "threshold_source": "fixed 0.5",
       "holdout_rows": 200,
       "calibration_rows": 0,
       "class_counts": {
@@ -324,44 +326,45 @@
     },
     {
       "model": "total_loss",
-      "accuracy": 0.72,
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1": 0.0,
-      "roc_auc": 0.6964,
-      "pr_auc": 0.401,
+      "accuracy": 0.8357,
+      "precision": 0.5148,
+      "recall": 0.7489,
+      "f1": 0.6101,
+      "roc_auc": 0.9012,
+      "pr_auc": 0.5979,
       "confusion_matrix": {
-        "tn": 144,
-        "fp": 0,
-        "fn": 56,
-        "tp": 0
+        "tn": 18112,
+        "fp": 3103,
+        "fn": 1104,
+        "tp": 3292
       },
-      "decision_threshold": 0.5,
-      "holdout_rows": 200,
-      "calibration_rows": 0,
+      "decision_threshold": 0.301635,
+      "threshold_source": "best F1 on the calibration split",
+      "holdout_rows": 25611,
+      "calibration_rows": 25611,
       "class_counts": {
-        "0": 720,
-        "1": 280
+        "0": 106073,
+        "1": 21982
       },
       "cross_validation": {
         "folds": 5,
         "roc_auc": {
-          "mean": 0.6171,
-          "std": 0.0296
+          "mean": 0.8762,
+          "std": 0.0017
         },
         "pr_auc": {
-          "mean": 0.3458,
-          "std": 0.0306
+          "mean": 0.531,
+          "std": 0.0012
         },
         "recall": {
-          "mean": 0.0,
-          "std": 0.0
+          "mean": 0.9092,
+          "std": 0.0049
         },
         "precision": {
-          "mean": 0.0,
-          "std": 0.0
+          "mean": 0.4164,
+          "std": 0.0009
         },
-        "pr_auc_baseline": 0.28
+        "pr_auc_baseline": 0.1717
       }
     },
     {

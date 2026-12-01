@@ -80,7 +80,10 @@ class ClaimSerializer(serializers.ModelSerializer):
             'total_loss_probability',
             'fraud_outcome', 'fraud_outcome_date', 'fraud_outcome_note',
             'submitted_at', 'updated_at', 'closed_at',
-            'documents', 'status_history', 'timeline', 'notes'
+            'documents', 'status_history', 'timeline', 'notes',
+            'reported_at', 'reported_by', 'report_channel', 'loss_cause', 'loss_state', 'loss_city', 'loss_zip',
+            'loss_location_type', 'fault_indicator', 'occupants_in_vehicle', 'operator_listed', 'operator_age',
+            'odometer_at_loss', 'catastrophe_code', 'attorney_represented',
         ]
         read_only_fields = ['id', 'claim_number', 'submitted_at', 'updated_at', 'closed_at', 'complexity_score',
                             'fraud_outcome', 'fraud_outcome_date', 'fraud_outcome_note', 'assigned_adjuster',
@@ -141,10 +144,66 @@ class ClaimCreateSerializer(serializers.ModelSerializer):
             'incident_type', 'incident_severity', 'location', 'latitude', 'longitude',
             'number_of_vehicles', 'injuries', 'injury_details', 'property_damage',
             'property_damage_details', 'witnesses', 'witness_details', 'police_report',
-            'police_report_number', 'claim_amount', 'estimated_repair_cost', 'description'
+            'police_report_number', 'claim_amount', 'estimated_repair_cost', 'description',
+            # US first notice of loss (apps/claims/fnol.py); read by the fraud and repair-cost models.
+            'loss_state', 'loss_zip', 'loss_city', 'loss_location_type', 'fault_indicator',
+            'occupants_in_vehicle', 'operator_listed', 'operator_age', 'odometer_at_loss',
+            'attorney_represented', 'reported_by', 'report_channel',
         ]
-    
+        extra_kwargs = {'reported_by': {'required': False}, 'report_channel': {'required': False}}
+
+    def validate_loss_state(self, value):
+        from .fnol import US_STATE_CODES
+        value = (value or '').strip().upper()
+        if value and value not in US_STATE_CODES:
+            raise serializers.ValidationError('Enter a two-letter US state code, for example OH.')
+        return value
+
+    def validate_loss_zip(self, value):
+        value = (value or '').strip()
+        if value and not (len(value) == 5 and value.isdigit()):
+            raise serializers.ValidationError('Enter a 5-digit ZIP code.')
+        return value
+
+    def validate_loss_location_type(self, value):
+        from .fnol import LOSS_LOCATION_TYPES
+        if value and value not in LOSS_LOCATION_TYPES:
+            raise serializers.ValidationError('Choose a location type from the list.')
+        return value
+
+    def validate_operator_age(self, value):
+        if value is not None and not 14 <= value <= 110:
+            raise serializers.ValidationError('Enter the driver age in years (14 to 110).')
+        return value
+
+    def validate_occupants_in_vehicle(self, value):
+        if value is not None and value > 60:
+            raise serializers.ValidationError('Enter the number of people in the vehicle.')
+        return value
+
+    def validate_odometer_at_loss(self, value):
+        if value is not None and value > 2_000_000:
+            raise serializers.ValidationError('Enter the odometer reading in miles.')
+        return value
+
     def validate(self, attrs):
+        from .fnol import default_fault, derive_loss_cause
+        request_user = self.context['request'].user
+        # Who reported the loss and how: customers file online themselves; staff record a report
+        # taken by phone or through an agent.
+        if request_user.role == 'customer':
+            attrs['reported_by'], attrs['report_channel'] = 'INSURED', 'WEB'
+        else:
+            attrs.setdefault('reported_by', 'INSURED')
+            attrs.setdefault('report_channel', 'PHONE')
+        if not attrs.get('fault_indicator'):
+            attrs['fault_indicator'] = default_fault(attrs.get('incident_type'))
+        attrs['loss_cause'] = derive_loss_cause(
+            attrs.get('incident_type'), attrs.get('number_of_vehicles'), attrs.get('fault_indicator'))
+        attrs['reported_at'] = timezone.now()
+        return self._validate_policy_and_vehicle(attrs)
+
+    def _validate_policy_and_vehicle(self, attrs):
         policy = attrs.get('policy')
         vehicle = attrs.get('vehicle')
         request_user = self.context['request'].user
@@ -196,8 +255,18 @@ class ClaimUpdateSerializer(serializers.ModelSerializer):
             'police_report_number', 'claim_amount', 'description',
             'estimated_repair_cost',
             'status', 'priority', 'assigned_investigator',
-            'ai_assessment', 'fraud_risk_score', 'total_loss_probability'
+            'ai_assessment', 'fraud_risk_score', 'total_loss_probability',
+            'loss_state', 'loss_zip', 'loss_city', 'loss_location_type', 'fault_indicator',
+            'occupants_in_vehicle', 'operator_listed', 'operator_age', 'odometer_at_loss', 'attorney_represented',
         ]
+
+    # Same checks as when the claim is filed.
+    validate_loss_state = ClaimCreateSerializer.validate_loss_state
+    validate_loss_zip = ClaimCreateSerializer.validate_loss_zip
+    validate_loss_location_type = ClaimCreateSerializer.validate_loss_location_type
+    validate_operator_age = ClaimCreateSerializer.validate_operator_age
+    validate_occupants_in_vehicle = ClaimCreateSerializer.validate_occupants_in_vehicle
+    validate_odometer_at_loss = ClaimCreateSerializer.validate_odometer_at_loss
 
     MODEL_OUTPUT_FIELDS = {
         'ai_assessment', 'fraud_risk_score', 'triage_priority_score', 'heuristic_version', 'total_loss_probability',
@@ -228,6 +297,11 @@ class ClaimUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     field: 'AI model outputs can only be overridden by an administrator.' for field in sorted(attempted)
                 })
+        if self.instance and {'incident_type', 'number_of_vehicles', 'fault_indicator'} & set(attrs):
+            from .fnol import derive_loss_cause
+            current = lambda field: attrs.get(field, getattr(self.instance, field))  # noqa: E731
+            attrs['loss_cause'] = derive_loss_cause(
+                current('incident_type'), current('number_of_vehicles'), current('fault_indicator'))
         return attrs
 
     def validate_claim_amount(self, value):

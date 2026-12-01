@@ -8,6 +8,10 @@ from rest_framework.test import APITestCase
 from apps.claims.tests import TEMP_MEDIA, make_customer_records
 
 
+
+US_VEHICLE = dict(msrp=Decimal('32000'), segment='sedan_mid', garaging_zip='43215', declared_annual_miles=12000)
+US_RATING = {'drivers': [{'name': 'Pat', 'date_of_birth': '1986-05-01', 'years_licensed': 20}]}
+
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False, MEDIA_ROOT=TEMP_MEDIA)
 class PolicyApiTests(APITestCase):
     @classmethod
@@ -87,9 +91,8 @@ class CustomerPolicyRequestTests(APITestCase):
         cls.customer = User.objects.create_user(username='rcust', email='rcust@example.com', password='x', role='customer')
         cls.other = User.objects.create_user(username='rother', email='rother@example.com', password='x', role='customer')
         cls.vehicle = Vehicle.objects.create(
-            customer=cls.customer, make='Hyundai', model='Creta', year=2026, vin='VINTEST0000000041',
-            color='White', license_plate='KL41Z6262', license_state='KL',
-            ex_showroom_price=Decimal('2500000'), engine_cc=1500, registration_city='Kochi',
+            customer=cls.customer, make='Toyota', model='Camry', year=2026, vin='VINTEST0000000041',
+            color='White', license_plate='8ABC123', license_state='OH', **US_VEHICLE,
         )
 
     def request_payload(self, **overrides):
@@ -99,7 +102,7 @@ class CustomerPolicyRequestTests(APITestCase):
             'risk_factors': {}, 'asset_value': '1000000', 'coverage_limit': '1000000',
             'deductible': '1000', 'risk_score': '0',
             'policy_terms': {'start_date': '2026-11-01', 'end_date': '2027-10-31', 'vehicle': self.vehicle.pk,
-                             'payment_frequency': 'annual', 'agent': self.employee.pk},
+                             'payment_frequency': 'annual', 'agent': self.employee.pk, 'rating': US_RATING},
         }
         payload.update(overrides)
         return payload
@@ -114,15 +117,38 @@ class CustomerPolicyRequestTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         self.assertEqual(body['risk_score'], '0.00')
-        # 2026 car, age 0 -> 5% depreciation -> IDV 23,75,000 covered.
-        self.assertEqual(body['coverage_limit'], '2375000.00')
-        self.assertEqual(body['deductible'], '1000.00')
-        self.assertEqual(body['rating_breakdown']['idv'], '2375000.00')
+        # 2026 car, age 0 -> estimated ACV equals the MSRP; full coverage defaults to $500 deductibles.
+        self.assertEqual(body['coverage_limit'], '32000.00')
+        self.assertEqual(body['deductible'], '500.00')
+        self.assertEqual(body['rating_breakdown']['state'], 'OH')
+        self.assertEqual(body['rating_breakdown']['currency'], 'USD')
+        # US terms end on the anniversary date, whatever end date the request sent.
+        self.assertEqual(body['policy_terms']['end_date'], '2027-11-01')
+        self.assertEqual(body['policy_terms']['rating']['bi'], '25/50')
         self.assertTrue(body['requested_by_customer'])
         self.assertNotIn('agent', body['policy_terms'])
-        self.assertIn('Creta', body['vehicle_label'])
+        self.assertIn('Camry', body['vehicle_label'])
         self.assertEqual(body['assigned_to'], self.employee.pk)
         self.assertTrue(Notification.objects.filter(recipient=self.employee, title='New policy request assigned to you').exists())
+
+    def test_quote_failing_state_rules_lists_every_reason(self):
+        self.client.force_authenticate(self.customer)
+        payload = self.request_payload()
+        payload['policy_terms']['rating'] = {'bi': '15/30', 'drivers': []}
+        response = self.client.post('/api/v1/policies/quote/', payload, format='json')
+        self.assertEqual(response.status_code, 400)
+        errors = ' '.join(response.json()['errors'])
+        self.assertIn('below the Ohio minimum', errors)
+        self.assertIn('at least one driver', errors)
+
+    def test_bind_rechecks_rules_against_the_current_vehicle(self):
+        application_id = self.submit_request().json()['id']
+        self.vehicle.msrp = None
+        self.vehicle.save(update_fields=['msrp'])
+        self.client.force_authenticate(self.employee)
+        response = self.client.post('/api/v1/policies/bind-quote/', {'application_id': application_id}, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('MSRP', response.json()['detail'])
 
     def test_duplicate_request_for_same_vehicle_is_rejected(self):
         self.assertEqual(self.submit_request().status_code, 201)
@@ -143,6 +169,10 @@ class CustomerPolicyRequestTests(APITestCase):
         self.assertEqual(issued.status_code, 201, issued.content)
         self.vehicle.refresh_from_db()
         self.assertEqual(self.vehicle.policy.policy_number, issued.json()['policy_number'])
+        coverage = self.vehicle.policy.coverage_details
+        self.assertEqual(coverage.liability, Decimal('50000'))  # Ohio minimum 25/50, per accident
+        self.assertEqual(coverage.collision, Decimal('32000.00'))
+        self.assertEqual(self.vehicle.policy.coverage['us_auto']['state'], 'OH')
         application = self.client.get(f'/api/v1/policies/applications/{application_id}/').json()
         self.assertEqual(application['status'], 'bound')
         self.assertEqual(application['bound_policy_number'], issued.json()['policy_number'])
@@ -174,8 +204,7 @@ class PolicyRequestAssignmentTests(APITestCase):
         cls.customer = User.objects.create_user(username='acust', email='acust@example.com', password='x', role='customer')
         cls.vehicles = [
             Vehicle.objects.create(customer=cls.customer, make='Make', model=f'M{index}', year=2024,
-                                   vin=f'VINTEST00000005{index}{index}', color='Red', license_plate=f'KL0{index}', license_state='KL',
-                                   ex_showroom_price=Decimal('1200000'), engine_cc=1200, registration_city='Kochi')
+                                   vin=f'VINTEST00000005{index}{index}', color='Red', license_plate=f'OH0{index}', license_state='OH', **US_VEHICLE)
             for index in range(3)
         ]
 
@@ -185,7 +214,7 @@ class PolicyRequestAssignmentTests(APITestCase):
             'customer': self.customer.pk, 'policy_type': 'auto_comprehensive', 'applicant_details': {},
             'asset_details': {}, 'risk_factors': {}, 'asset_value': '500000', 'coverage_limit': '500000',
             'deductible': '1000', 'risk_score': '0',
-            'policy_terms': {'start_date': '2026-11-01', 'end_date': '2027-10-31', 'vehicle': vehicle.pk},
+            'policy_terms': {'start_date': '2026-11-01', 'end_date': '2027-10-31', 'vehicle': vehicle.pk, 'rating': US_RATING},
         }, format='json').json()
 
     def test_requests_are_spread_to_least_busy_employee_not_admin(self):
@@ -218,8 +247,7 @@ class NoEmployeeAvailableTests(APITestCase):
         cls.admin = User.objects.create_user(username='nadm', email='nadm@example.com', password='x', role='admin')
         cls.customer = User.objects.create_user(username='ncust', email='ncust@example.com', password='x', role='customer')
         cls.vehicle = Vehicle.objects.create(customer=cls.customer, make='Make', model='Solo', year=2024,
-                                             vin='VINTEST0000000061', color='Red', license_plate='KL61', license_state='KL',
-                                             ex_showroom_price=Decimal('1200000'), engine_cc=1200, registration_city='Kochi')
+                                             vin='VINTEST0000000061', color='Red', license_plate='OH61', license_state='OH', **US_VEHICLE)
 
     def test_admin_is_alerted_and_new_employee_receives_waiting_request(self):
         from apps.notifications.models import Notification
@@ -228,7 +256,7 @@ class NoEmployeeAvailableTests(APITestCase):
             'customer': self.customer.pk, 'policy_type': 'auto_comprehensive', 'applicant_details': {},
             'asset_details': {}, 'risk_factors': {}, 'asset_value': '500000', 'coverage_limit': '500000',
             'deductible': '1000', 'risk_score': '0',
-            'policy_terms': {'start_date': '2026-11-01', 'end_date': '2027-10-31', 'vehicle': self.vehicle.pk},
+            'policy_terms': {'start_date': '2026-11-01', 'end_date': '2027-10-31', 'vehicle': self.vehicle.pk, 'rating': US_RATING},
         }, format='json').json()
         self.assertIsNone(application['assigned_to'])
         self.assertTrue(Notification.objects.filter(

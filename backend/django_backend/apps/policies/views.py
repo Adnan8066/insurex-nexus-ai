@@ -67,20 +67,26 @@ def _policy_document_html(policy):
     from django.utils.html import escape
     vehicle = policy.vehicle
     plan_name = (policy.coverage or {}).get('policy_plan', {}).get('name') or policy.type
+    us_auto = (policy.coverage or {}).get('us_auto') or {}
     rows = [
         ('Policy number', policy.policy_number),
         ('Policy type', plan_name),
         ('Status', policy.status),
         ('Start date', policy.start_date),
         ('End date', policy.end_date),
-        ('Annual premium (INR)', policy.premium),
-        ('Deductible (INR)', policy.deductible),
+        ('Policy state', us_auto.get('state', '-')),
+        ('Term premium (USD)', policy.premium),
+        ('Deductible (USD)', policy.deductible),
+        ('Bodily injury liability', us_auto.get('bi') or 'Not selected'),
+        ('Property damage liability', f"${us_auto['pd']:,}" if us_auto.get('pd') else '-'),
+        ('Uninsured motorist BI', us_auto.get('umbi') or ('Rejected in writing' if us_auto else '-')),
         ('Payment frequency', policy.payment_frequency),
         ('Auto-renew', 'Yes' if policy.auto_renew else 'No'),
         ('Customer', policy.customer.get_full_name() or policy.customer.email),
         ('Vehicle', f'{vehicle.year} {vehicle.make} {vehicle.model}' if vehicle else 'Not linked'),
-        ('Licence plate', vehicle.license_plate if vehicle else '-'),
-        ('Chassis number', vehicle.vin if vehicle else '-'),
+        ('License plate', vehicle.license_plate if vehicle else '-'),
+        ('VIN', vehicle.vin if vehicle else '-'),
+        ('Garaging ZIP', vehicle.garaging_zip if vehicle and vehicle.garaging_zip else '-'),
     ]
     body = ''.join(f'<tr><th>{escape(label)}</th><td>{escape(value)}</td></tr>' for label, value in rows)
     return (
@@ -94,6 +100,55 @@ def _policy_document_html(policy):
         '<p class="note">Demonstration document. Plan terms and premiums are sample values, '
         'not an insurer policy wording.</p></body></html>'
     )
+
+
+def _add_months(start, months):
+    """Same day `months` later (clamped to the month's last day). US terms end on the anniversary date."""
+    import calendar
+    month_index = start.month - 1 + months
+    year, month = start.year + month_index // 12, month_index % 12 + 1
+    return start.replace(year=year, month=month, day=min(start.day, calendar.monthrange(year, month)[1]))
+
+
+def _credit_score(customer):
+    from django.core.exceptions import ObjectDoesNotExist
+    try:
+        return customer.customer_profile.credit_score
+    except ObjectDoesNotExist:
+        return None
+
+
+def _rate_auto_quote(policy_type, terms, vehicle, customer):
+    """Validate the US rating details in policy_terms['rating'] and rate them."""
+    from .services.rules import quote_auto_policy
+    return quote_auto_policy(
+        policy_type=policy_type,
+        rating=terms.get('rating') or {},
+        vehicle=vehicle,
+        credit_score=_credit_score(customer),
+        start_date=parse_date(str(terms['start_date'])),
+        payment_frequency=terms.get('payment_frequency', 'annual'),
+    )
+
+
+def _coverage_details(rating, breakdown):
+    """PolicyCoverage values from the rated selections."""
+    from decimal import Decimal
+
+    def per_accident(limit):
+        return Decimal(limit.split('/')[1]) * 1000 if limit else Decimal('0')
+    acv = Decimal(breakdown['vehicles'][0].get('acv_estimate') or '0')
+    return {
+        'liability': per_accident(rating.get('bi')),
+        'collision': acv if rating.get('coll_deductible') is not None else Decimal('0'),
+        'comprehensive': acv if rating.get('comp_deductible') is not None else Decimal('0'),
+        'uninsured_motorist': per_accident(rating.get('umbi')),
+        'medical_payments': Decimal(rating.get('medpay') or 0),
+        'personal_injury_protection': Decimal(rating.get('pip') or 0),
+        'roadside_assistance': bool(rating.get('towing')),
+        'rental_reimbursement': bool(rating.get('rental')),
+        'glass_coverage': bool(rating.get('glass0')),
+    }
 
 
 def _check_can_review(user, application):
@@ -170,43 +225,36 @@ class PolicyViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
         data = serializer.validated_data
         is_customer_request = request.user.role == Role.CUSTOMER
         if is_customer_request:
-            # The premium comes from the vehicle record and the customer's no-claim years;
+            # The premium comes from the vehicle record and the rating details in the request;
             # leave agent assignment to the staff member who reviews the request.
-            data['risk_factors'] = {'source': 'customer request; premium from vehicle record and NCB, pending staff review'}
+            data['risk_factors'] = {'source': 'customer request; premium from vehicle record and US rating rules, pending staff review'}
             data['policy_terms'].pop('agent', None)
             vehicle_id = data['policy_terms'].get('vehicle')
             if vehicle_id and PolicyApplication.objects.filter(
                 customer=request.user, status=PolicyApplication.Status.QUOTED, policy_terms__vehicle=vehicle_id,
             ).exists():
                 raise Conflict('A policy request for this vehicle is already waiting for review.')
-        from .services.rating import PLAN_DEDUCTIBLE, calculate_premium
-        from apps.vehicles.models import Vehicle
+        from .services.rating import RatingError
         terms = data['policy_terms']
         vehicle = Vehicle.objects.filter(pk=terms.get('vehicle')).first() if terms.get('vehicle') else None
         if vehicle is None:
             return Response({'detail': 'Choose a vehicle for the quote.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            quote = calculate_premium(
-                policy_type=data['policy_type'],
-                ex_showroom_price=vehicle.ex_showroom_price,
-                vehicle_year=vehicle.year,
-                engine_cc=vehicle.engine_cc,
-                registration_city=vehicle.registration_city,
-                ncb_years=terms.get('ncb_years', 0),
-                add_ons=terms.get('add_ons', []),
-            )
-        except ValueError as exc:
-            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        # The insured value (IDV) and deductible come from the plan and the vehicle, not from the request.
-        data['asset_value'] = vehicle.ex_showroom_price
-        data['coverage_limit'] = Decimal(quote.breakdown['idv'])
-        data['deductible'] = PLAN_DEDUCTIBLE[data['policy_type']]
+            quote, selections = _rate_auto_quote(data['policy_type'], terms, vehicle, data['customer'])
+        except RatingError as exc:
+            return Response({'detail': ' '.join(exc.errors), 'errors': exc.errors}, status=status.HTTP_400_BAD_REQUEST)
+        # Value, limit, deductible, dates and premium come from the rating, not from the request.
+        terms['rating'] = selections
+        terms['end_date'] = _add_months(parse_date(terms['start_date']), selections['term_months']).isoformat()
+        data['asset_value'] = vehicle.msrp or Decimal(quote.breakdown['coverage_limit'])
+        data['coverage_limit'] = Decimal(quote.breakdown['coverage_limit'])
+        data['deductible'] = Decimal(quote.breakdown['deductible'])
         data['risk_score'] = Decimal('0')
         application = PolicyApplication.objects.create(
             **data,
             created_by=request.user,
             quoted_premium=quote.premium,
-            rating_breakdown=quote.as_dict(),
+            rating_breakdown=_json_safe(quote.as_dict()),
         )
         if is_customer_request:
             from apps.assessments.assignment import assign_policy_request
@@ -228,6 +276,14 @@ class PolicyViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
                 vehicle = get_object_or_404(Vehicle.objects.select_for_update(), pk=terms['vehicle'])
                 if vehicle.customer_id != application.customer_id or vehicle.policy_id:
                     return Response({'detail': 'The quoted vehicle is no longer available for this customer.'}, status=status.HTTP_409_CONFLICT)
+                if terms.get('rating'):
+                    # The rules are checked again at bind: the vehicle record may have changed since the quote.
+                    from .services.rating import RatingError
+                    try:
+                        _rate_auto_quote(application.policy_type, terms, vehicle, application.customer)
+                    except RatingError as exc:
+                        return Response({'detail': 'The quote no longer passes the policy rules. ' + ' '.join(exc.errors),
+                                         'errors': exc.errors}, status=status.HTTP_409_CONFLICT)
             policy = Policy.objects.create(
                 policy_number=f'POL-{__import__("uuid").uuid4().hex[:8].upper()}',
                 customer=application.customer,
@@ -242,7 +298,8 @@ class PolicyViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
                 deductible=application.deductible,
                 payment_frequency=terms.get('payment_frequency', 'annual'),
                 auto_renew=bool(terms.get('auto_renew', False)),
-                coverage=terms.get('coverage') or {},
+                coverage={**(terms.get('coverage') or {}),
+                          **({'us_auto': terms['rating']} if terms.get('rating') else {})},
                 vehicle_id=terms.get('vehicle'),
                 property_address=terms.get('property_address', ''),
                 property_type=terms.get('property_type', ''),
@@ -251,7 +308,12 @@ class PolicyViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
             )
             if policy.vehicle_id:
                 Vehicle.objects.filter(pk=policy.vehicle_id).update(policy=policy)
-            divisor = {'monthly': 12, 'quarterly': 4, 'semi_annual': 2}.get(policy.payment_frequency, 1)
+            if terms.get('rating'):
+                PolicyCoverage.objects.create(policy=policy, **_coverage_details(terms['rating'], application.rating_breakdown))
+            # The quoted premium is for the whole term (6 or 12 months); split it into instalments.
+            term_months = int((terms.get('rating') or {}).get('term_months') or 12)
+            per_year = {'monthly': 12, 'quarterly': 4, 'semi_annual': 2}.get(policy.payment_frequency, 1)
+            divisor = max(1, per_year * term_months // 12)
             PremiumHistory.objects.create(
                 policy=policy,
                 amount=(policy.premium / divisor).quantize(__import__('decimal').Decimal('0.01')),

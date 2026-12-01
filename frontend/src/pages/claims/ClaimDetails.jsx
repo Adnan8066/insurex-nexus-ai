@@ -19,7 +19,9 @@ import { clsx } from 'clsx'
 import { formatCurrency, formatDate, formatRelativeTime } from '../../utils/helpers'
 import { claimService } from '../../services'
 import { formatApiError } from '../../services/api'
-import { CLAIM_STATUSES, INCIDENT_TYPES, labelFor } from '../../constants/domain'
+import {
+  CLAIM_STATUSES, FAULT_OPTIONS, INCIDENT_TYPES, LOSS_LOCATION_TYPES, REPORT_CHANNELS, REPORTED_BY_OPTIONS, labelFor,
+} from '../../constants/domain'
 import { canDeleteClaim } from '../../utils/claimPermissions'
 import { policyService } from '../../services/policyService'
 import { useAuth } from '../../context/useAuth'
@@ -67,6 +69,19 @@ const mapClaim = (c) => ({
   witnessDetails: c.witness_details,
   policeReport: c.police_report,
   policeReportNumber: c.police_report_number,
+  reportedAt: c.reported_at,
+  reportedBy: c.reported_by || '',
+  reportChannel: c.report_channel || '',
+  lossState: c.loss_state || '',
+  lossCity: c.loss_city || '',
+  lossZip: c.loss_zip || '',
+  lossLocationType: c.loss_location_type || '',
+  faultIndicator: c.fault_indicator || '',
+  operatorListed: c.operator_listed,
+  operatorAge: c.operator_age,
+  occupants: c.occupants_in_vehicle,
+  odometer: c.odometer_at_loss,
+  attorneyRepresented: Boolean(c.attorney_represented),
   claimAmount: c.claim_amount,
   description: c.description,
   status: c.status,
@@ -581,6 +596,35 @@ export function ClaimDetails() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* US first notice of loss */}
+              {(claim.lossState || claim.reportedBy) && (
+                <Card>
+                  <CardHeader title="First report details" subtitle="What was recorded when the loss was reported" />
+                  <CardContent className="p-6">
+                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                      {[
+                        ['Reported', claim.reportedAt ? formatDate(claim.reportedAt) : '-'],
+                        ['Reported by', claim.reportedBy ? labelFor(REPORTED_BY_OPTIONS, claim.reportedBy) : '-'],
+                        ['Channel', claim.reportChannel ? labelFor(REPORT_CHANNELS, claim.reportChannel) : '-'],
+                        ['Where', [claim.lossCity, claim.lossState, claim.lossZip].filter(Boolean).join(', ') || '-'],
+                        ['Type of place', claim.lossLocationType ? labelFor(LOSS_LOCATION_TYPES, claim.lossLocationType) : '-'],
+                        ['Fault', claim.faultIndicator ? labelFor(FAULT_OPTIONS, claim.faultIndicator) : '-'],
+                        ['Driver on policy', claim.operatorListed === true ? 'Yes' : claim.operatorListed === false ? 'No' : 'Unknown'],
+                        ['Driver age', claim.operatorAge ?? '-'],
+                        ['People in vehicle', claim.occupants ?? '-'],
+                        ['Odometer', claim.odometer != null ? `${Number(claim.odometer).toLocaleString('en-US')} mi` : '-'],
+                        ['Attorney involved', claim.attorneyRepresented ? 'Yes' : 'No'],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-gray-500 text-xs">{label}</dt>
+                          <dd className="font-medium text-gray-900">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Status & Assignment */}
               <Card>

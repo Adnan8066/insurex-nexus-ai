@@ -14,6 +14,10 @@ _MODEL_FILES = {
     "fraud_risk": "fraud_risk.joblib",
     "total_loss": "total_loss.joblib",
     "fraud_oracle_fraud": "fraud_oracle_fraud.joblib",
+    # US claim fraud model trained on Lumora (backend/ml/lumora/train_fraud_model.py --promote).
+    "lumora_fraud": "lumora_fraud.joblib",
+    # US repair-cost model trained on Lumora (backend/ml/lumora/train_repair_cost_model.py --promote).
+    "lumora_repair_cost": "lumora_repair_cost.joblib",
 }
 # US dollars per unit of the training data's currency. The models are trained on US-dollar data
 # (data/insurance_claims.csv and fraud_oracle.csv until the Lumora models replace them), so the
@@ -33,6 +37,29 @@ _INSURANCE_FEATURES = [
     "bodily_injuries", "witnesses", "police_report_available", "auto_make",
     "auto_model", "auto_year",
 ]
+# Total-loss model: trained on Lumora claims with damage to the insured vehicle, using only facts
+# known when the claim is reported that the app also records (train_project_models.py).
+TOTAL_LOSS_NUMERIC = ["vehicles_involved", "vehicle_age", "msrp", "estimated_acv", "injuries", "police_report"]
+TOTAL_LOSS_CATEGORICAL = ["incident_type", "segment"]
+TOTAL_LOSS_FEATURES = TOTAL_LOSS_CATEGORICAL + TOTAL_LOSS_NUMERIC
+# Lumora loss_cause -> the app's Claim.incident_type.
+LUMORA_INCIDENT_TYPES = {
+    "AF_SINGLE": "collision", "AF_MULTI": "collision", "NAF": "collision", "NAF_UNINSURED": "collision",
+    "ANIMAL": "animal", "FIRE": "fire", "FLOOD": "water_damage", "GLASS": "glass",
+    "THEFT": "theft", "VANDALISM": "vandalism", "WEATHER": "hail",
+}
+# Median Lumora MSRP by segment, used when a vehicle has no MSRP so its value still falls with age.
+_TYPICAL_MSRP = {
+    "sedan_small": 20200, "sedan_mid": 25000, "suv_small": 27300, "suv_mid": 35100, "suv_large": 52700,
+    "pickup": 43900, "minivan": 35300, "wagon": 28000, "luxury": 41200, "luxury_suv": 49000,
+    "sports": 29800, "ev": 39300,
+}
+_TYPICAL_MSRP_ANY = 29900
+# insurance_claims.csv incident_type -> the app's Claim.incident_type, for claims seeded from that file.
+_INSURANCE_INCIDENT_TYPES = {
+    "Single Vehicle Collision": "collision", "Multi-vehicle Collision": "collision",
+    "Vehicle Theft": "theft", "Parked Car": "other",
+}
 _ORACLE_FEATURES = [
     "Month", "WeekOfMonth", "DayOfWeek", "Make", "AccidentArea",
     "DayOfWeekClaimed", "MonthClaimed", "WeekOfMonthClaimed", "Sex",
@@ -134,6 +161,21 @@ def _training_report():
             return json.load(report_file)
     except (OSError, ValueError):
         return {}
+
+
+DEFAULT_TOTAL_LOSS_THRESHOLD = 50.0
+
+
+def total_loss_threshold():
+    """Total-loss decision threshold in percent, chosen at training time (training_report.json).
+
+    Total losses are a minority class, so calibrated probabilities rarely reach 50%; a fixed 50%
+    cut-off flagged no claim at all. Older reports without the value fall back to 50.
+    """
+    try:
+        return round(float(_training_report()["decision_thresholds"]["total_loss"]) * 100, 2)
+    except (KeyError, TypeError, ValueError):
+        return DEFAULT_TOTAL_LOSS_THRESHOLD
 
 
 def _fraud_probability(model, frame):
@@ -242,18 +284,241 @@ def detect_fraud_ml(claim_data):
         raise MLModelUnavailable(f"The fraud model could not score this claim: {exc}") from exc
 
 
+def total_loss_features(*, incident_type, vehicles_involved, model_year, loss_date, msrp=None,
+                        segment=None, injuries=False, police_report=False):
+    """Total-loss model input. Used for training rows and app claims alike, so both agree."""
+    from apps.policies.services.rating import estimated_acv
+
+    vehicle_age = acv = None
+    if not msrp:
+        msrp = _TYPICAL_MSRP.get(segment, _TYPICAL_MSRP_ANY)
+    if model_year and loss_date:
+        vehicle_age = max(0, loss_date.year - int(model_year))
+        if msrp:
+            acv = float(estimated_acv(msrp, model_year, loss_date)[0])
+    return {
+        "incident_type": incident_type or "other",
+        "segment": segment or None,
+        "vehicles_involved": vehicles_involved,
+        "vehicle_age": vehicle_age,
+        "msrp": float(msrp),
+        "estimated_acv": acv,
+        "injuries": int(bool(injuries)),
+        "police_report": int(bool(police_report)),
+    }
+
+
+def _total_loss_input(claim_data):
+    """App claims carry the input already; claims seeded from insurance_claims.csv are mapped."""
+    if claim_data.get("total_loss_input"):
+        return claim_data["total_loss_input"]
+    incident_date = pd.to_datetime(claim_data.get("incident_date"), errors="coerce")
+    return total_loss_features(
+        incident_type=_INSURANCE_INCIDENT_TYPES.get(claim_data.get("incident_type"), "other"),
+        vehicles_involved=claim_data.get("number_of_vehicles_involved"),
+        model_year=claim_data.get("auto_year"),
+        loss_date=None if pd.isna(incident_date) else incident_date.date(),
+        injuries=(claim_data.get("bodily_injuries") or 0) > 0,
+        police_report=str(claim_data.get("police_report_available")).upper() == "YES",
+    )
+
+
 def predict_total_loss_ml(claim_data):
-    """Estimate total-loss probability from the insurance claims model."""
+    """Probability that the insured vehicle is a total loss (model trained on Lumora claims)."""
     model = load_models()["total_loss"]
     if claim_data.get("_source_dataset") == "fraud_oracle":
         raise MLModelUnavailable("Total-loss prediction is not supported for Fraud Oracle records; that dataset has no total-loss outcome label.")
     if model is None:
         raise MLModelUnavailable(_unavailable_model_message("total_loss", "The trained total-loss model is not available. Train the project models before assessing this claim."))
     try:
-        probability = _fraud_probability(model, _input_frame(claim_data, _model_features(model, _INSURANCE_FEATURES))) * 100
-        return {"probability": round(min(max(probability, 0), 100), 2)}
+        frame = _input_frame(_total_loss_input(claim_data), _model_features(model, TOTAL_LOSS_FEATURES))
+        probability = round(min(max(_fraud_probability(model, frame) * 100, 0), 100), 2)
+        threshold = total_loss_threshold()
+        return {"probability": probability, "threshold": threshold, "likely_total_loss": probability >= threshold}
     except (ValueError, TypeError, KeyError) as exc:
         raise MLModelUnavailable(f"The total-loss model could not score this claim: {exc}") from exc
+
+
+# Readable names and units for the Lumora fraud model's inputs (common/fraud_features.py).
+_LUMORA_LABELS = {
+    "days_bind_to_loss": ("Days from policy purchase to loss", "{:,.0f}"),
+    "days_term_start_to_loss": ("Days from term start to loss", "{:,.0f}"),
+    "days_loss_to_term_end": ("Days from loss to term end", "{:,.0f}"),
+    "renewal_seq": ("Renewals", "{:,.0f}"),
+    "new_business_flag": ("New business", "yes/no"),
+    "prior_lapse_days": ("Days uninsured before the term", "{:,.0f}"),
+    "nsf_payment_count": ("Returned payments", "{:,.0f}"),
+    "n_vehicles": ("Vehicles on the policy", "{:,.0f}"),
+    "pip_limit": ("PIP limit", "${:,.0f}"),
+    "medpay_limit": ("MedPay limit", "${:,.0f}"),
+    "um_flag": ("Uninsured motorist cover", "yes/no"),
+    "report_lag_hours": ("Hours from loss to report", "{:,.0f}"),
+    "loss_hour": ("Hour of loss", "{:,.0f}:00"),
+    "loss_weekday": ("Day of week of loss (0 = Monday)", "{:,.0f}"),
+    "is_night": ("Loss at night", "yes/no"),
+    "is_catastrophe": ("Catastrophe event", "yes/no"),
+    "vehicles_involved": ("Vehicles involved", "{:,.0f}"),
+    "occupants_in_vehicle": ("Occupants", "{:,.0f}"),
+    "police_report_flag": ("Police report", "yes/no"),
+    "operator_listed": ("Driver listed on policy", "yes/no"),
+    "operator_age": ("Driver age", "{:,.0f}"),
+    "odometer_vs_declared": ("Odometer vs declared mileage", "{:.1f}x"),
+    "vehicle_age": ("Vehicle age (years)", "{:,.0f}"),
+    "msrp": ("Vehicle MSRP", "${:,.0f}"),
+    "adas_equipped": ("Driver-assistance sensors", "yes/no"),
+    "lienholder_flag": ("Financed or leased", "yes/no"),
+    "loss_state_differs": ("Loss outside the policy state", "yes/no"),
+    "loss_zip3_differs": ("Loss away from garaging area", "yes/no"),
+    "prior_claims_customer": ("Earlier claims by this customer", "{:,.0f}"),
+    "prior_claims_vehicle": ("Earlier claims on this vehicle", "{:,.0f}"),
+    "days_since_prev_claim": ("Days since previous claim", "{:,.0f}"),
+    "n_features": ("Coverage lines claimed", "{:,.0f}"),
+    "n_injury_features": ("Injury coverage lines", "{:,.0f}"),
+    "n_claimants": ("Claimants", "{:,.0f}"),
+    "claimed_amount": ("Claimed amount", "${:,.0f}"),
+    "claimed_vs_msrp": ("Claimed amount vs MSRP", "{:.0%}"),
+    "max_acv": ("Vehicle actual cash value", "${:,.0f}"),
+    "rental_days": ("Rental days", "{:,.0f}"),
+    "attorney_within_30d": ("Attorney within 30 days of report", "yes/no"),
+    "state": ("Policy state", "{}"),
+    "channel": ("Sales channel", "{}"),
+    "payment_plan": ("Payment plan", "{}"),
+    "reported_by": ("Reported by", "{}"),
+    "report_channel": ("Report channel", "{}"),
+    "loss_cause": ("Loss cause", "{}"),
+    "loss_location_type": ("Loss location", "{}"),
+    "fault_indicator": ("Fault", "{}"),
+    "segment": ("Vehicle segment", "{}"),
+    "declared_usage": ("Declared usage", "{}"),
+}
+
+
+def _lumora_value_text(feature, value):
+    label, pattern = _LUMORA_LABELS.get(feature, (feature, "{}"))
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return label, "unknown"
+    if pattern == "yes/no":
+        return label, "yes" if float(value) else "no"
+    try:
+        return label, pattern.format(value)
+    except (ValueError, TypeError):
+        return label, str(value)
+
+
+def lumora_fraud_available():
+    return load_models()["lumora_fraud"] is not None
+
+
+def lumora_score_scale(probability, scale):
+    """Map a model probability onto the app's 0-100 score.
+
+    The cut-off for the share of claims SIU can review lands on the high band (65), and the
+    moderate-share cut-off on the moderate band (30); both were set at training time.
+    """
+    import numpy as np
+    anchors_p = [0.0, scale["moderate_probability"], scale["high_probability"], 1.0]
+    anchors_s = [0.0, scale["moderate_score"], scale["high_score"], 100.0]
+    return float(np.interp(probability, anchors_p, anchors_s))
+
+
+def score_lumora_fraud(features):
+    """Score one claim's fraud inputs (a one-row frame from apps.assessments.fraud_input)."""
+    import numpy as np
+    artifact = load_models()["lumora_fraud"]
+    if artifact is None:
+        raise MLModelUnavailable(_unavailable_model_message(
+            "lumora_fraud",
+            "The US fraud model is not installed. Run backend/ml/lumora/train_fraud_model.py with --promote."))
+    from common.fraud_features import FEATURE_SET_VERSION
+    if artifact.get("feature_set") != FEATURE_SET_VERSION:
+        raise MLModelUnavailable(
+            f"The fraud model was trained on feature set {artifact.get('feature_set')}, but the app builds "
+            f"{FEATURE_SET_VERSION}. Retrain it with train_fraud_model.py --promote.")
+    model, columns, scale = artifact["model"], artifact["features"], artifact["score_scale"]
+    try:
+        frame = features[columns]
+        probability = float(model.predict_proba(frame)[0, 1])
+        contributions = model.predict(frame, pred_contrib=True)[0]
+    except (ValueError, TypeError, KeyError) as exc:
+        raise MLModelUnavailable(f"The fraud model could not score this claim: {exc}") from exc
+    score = lumora_score_scale(probability, scale)
+
+    # Per-claim attributions (SHAP values, in log-odds). The score's rise above a typical claim's is
+    # shared among the inputs that pushed it up, in proportion to their push, so the points add up.
+    typical = lumora_score_scale(float(1 / (1 + np.exp(-contributions[-1]))), scale)
+    pushes = {column: float(push) for column, push in zip(columns, contributions[:-1]) if push > 0}
+    total_push = sum(pushes.values())
+    rise = score - typical
+    reasons = []
+    for column, push in pushes.items():
+        points = rise * push / total_push if rise > 0 and total_push else 0.0
+        if points >= _MIN_REASON_POINTS:
+            value = frame.iloc[0][column]
+            label, shown = _lumora_value_text(column, value)
+            if hasattr(value, "item"):
+                value = value.item()
+            elif not isinstance(value, str) and pd.isna(value):
+                value = None
+            reasons.append({
+                "feature": column,
+                "value": value if isinstance(value, (int, float, type(None))) else str(value),
+                "points": round(points, 1),
+                "text": f"{label} ({shown}) added {points:.0f} points",
+            })
+    reasons.sort(key=lambda reason: reason["points"], reverse=True)
+    result = _fraud_result(score, scale["high_score"], reasons[:_MAX_REASONS])
+    result.update({
+        "model": "lumora_fraud",
+        "fraud_probability": round(probability * 100, 2),
+        "feature_set": artifact.get("feature_set"),
+        "training_label": artifact.get("label"),
+        "model_trained_at": artifact.get("trained_at"),
+    })
+    return result
+
+
+def lumora_repair_cost_available():
+    return load_models()["lumora_repair_cost"] is not None
+
+
+def predict_repair_cost_lumora(features):
+    """Estimate own-vehicle damage in dollars for one claim (a one-row frame from
+    apps.assessments.repair_input), with a likely 10th-90th percentile range."""
+    import numpy as np
+    artifact = load_models()["lumora_repair_cost"]
+    if artifact is None:
+        raise MLModelUnavailable(_unavailable_model_message(
+            "lumora_repair_cost",
+            "The US repair-cost model is not installed. Run backend/ml/lumora/train_repair_cost_model.py with --promote."))
+    from common.repair_features import FEATURE_SET_VERSION
+    if artifact.get("feature_set") != FEATURE_SET_VERSION:
+        raise MLModelUnavailable(
+            f"The repair-cost model was trained on feature set {artifact.get('feature_set')}, but the app builds "
+            f"{FEATURE_SET_VERSION}. Retrain it with train_repair_cost_model.py --promote.")
+    try:
+        frame = features[artifact["features"]]
+        cost = float(np.expm1(artifact["model"].predict(frame)[0])) * artifact["smearing"]
+        low = float(np.expm1(artifact["low"].predict(frame)[0]))
+        high = float(np.expm1(artifact["high"].predict(frame)[0]))
+    except (ValueError, TypeError, KeyError) as exc:
+        raise MLModelUnavailable(f"The repair-cost model could not score this claim: {exc}") from exc
+    low, high = min(low, cost), max(high, cost)
+    metrics = artifact.get("metrics", {}).get("model", {})
+    return {
+        "cost": round(max(cost, 0.0), -1),
+        "breakdown": {
+            "method": "US repair-cost model trained on Lumora claims, using facts known at first report",
+            "model": "lumora_repair_cost",
+            "feature_set": artifact.get("feature_set"),
+            "range_low": round(max(low, 0.0), -1),
+            "range_high": round(max(high, 0.0), -1),
+            "range_note": "The cost falls in this range for about 3 of 4 similar claims",
+            "typical_error": metrics.get("median_abs_error"),
+            "model_trained_at": artifact.get("trained_at"),
+        },
+        "time_estimate": None,
+        "comparable_count": None,
+    }
 
 
 def get_model_version():
@@ -297,6 +562,13 @@ def get_model_status():
         "fraud_risk_model": models["fraud_risk"] is not None,
         "fraud_oracle_model": models["fraud_oracle_fraud"] is not None,
         "total_loss_model": models["total_loss"] is not None,
+        "lumora_fraud_model": None if models["lumora_fraud"] is None else {
+            key: models["lumora_fraud"].get(key)
+            for key in ("feature_set", "label", "trained_at", "score_scale", "metrics")
+        },
+        "lumora_repair_cost_model": None if models["lumora_repair_cost"] is None else {
+            key: models["lumora_repair_cost"].get(key) for key in ("feature_set", "trained_at", "metrics")
+        },
         "vehicle_fraud_model": _vehicle_fraud_report(),
         "model_load_errors": dict(_model_load_errors),
         "training_report": report,

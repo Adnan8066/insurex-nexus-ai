@@ -1,0 +1,100 @@
+{
+  "data": "data\\us\\lumora_full",
+  "feature_set": "lumora-repair-v1",
+  "target": "gross own-vehicle damage (COLL+COMP+UMPD loss_amount)",
+  "claims": 128055,
+  "fraud_claims_left_out": 9909,
+  "train_claims": 88609,
+  "test_claims": 29537,
+  "test_mean_cost": 3838.68,
+  "test_median_cost": 2177.94,
+  "smearing_factor": 1.1466,
+  "model": {
+    "mae": 1815.95,
+    "median_abs_error": 765.56,
+    "median_abs_pct_error": 0.3567,
+    "within_25pct": 0.3673,
+    "r2": 0.4966,
+    "total_predicted_vs_actual": 0.9514
+  },
+  "baseline_median_by_cause_and_segment": {
+    "mae": 1930.12,
+    "median_abs_error": 844.15,
+    "median_abs_pct_error": 0.3955,
+    "within_25pct": 0.3184,
+    "r2": 0.4178,
+    "total_predicted_vs_actual": 0.8804
+  },
+  "range_10_90_coverage": 0.7474,
+  "by_loss_cause": {
+    "AF_MULTI": {
+      "claims": 6061,
+      "mean_actual": 6583.18,
+      "mae": 3250.99
+    },
+    "AF_SINGLE": {
+      "claims": 2135,
+      "mean_actual": 7090.43,
+      "mae": 3221.99
+    },
+    "ANIMAL": {
+      "claims": 2809,
+      "mean_actual": 3379.47,
+      "mae": 1742.56
+    },
+    "FIRE": {
+      "claims": 143,
+      "mean_actual": 9962.69,
+      "mae": 3322.42
+    },
+    "FLOOD": {
+      "claims": 213,
+      "mean_actual": 9481.53,
+      "mae": 3343.62
+    },
+    "GLASS": {
+      "claims": 10189,
+      "mean_actual": 743.99,
+      "mae": 238.99
+    },
+    "NAF": {
+      "claims": 2144,
+      "mean_actual": 6312.12,
+      "mae": 3060.83
+    },
+    "NAF_UNINSURED": {
+      "claims": 966,
+      "mean_actual": 5389.52,
+      "mae": 2583.78
+    },
+    "THEFT": {
+      "claims": 758,
+      "mean_actual": 8706.79,
+      "mae": 5008.18
+    },
+    "VANDALISM": {
+      "claims": 1301,
+      "mean_actual": 1465.55,
+      "mae": 820.95
+    },
+    "WEATHER": {
+      "claims": 2818,
+      "mean_actual": 3754.79,
+      "mae": 1637.61
+    }
+  },
+  "trained_at": "2026-12-01T06:46:48.871778+00:00",
+  "seconds": 53.6,
+  "top_features": [
+    "loss_cause",
+    "has_comp",
+    "has_coll",
+    "msrp",
+    "loss_zip3",
+    "vehicle_age",
+    "is_catastrophe",
+    "fault_indicator",
+    "odometer_at_loss",
+    "adas_equipped"
+  ]
+}

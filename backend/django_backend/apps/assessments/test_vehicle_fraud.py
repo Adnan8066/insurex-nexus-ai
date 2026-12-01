@@ -129,5 +129,8 @@ class VehicleFraudModelTests(TestCase):
         self.assertEqual(suspicious_result['photo_signals']['photos_reused_from_other_claims'], 1)
         self.assertTrue(suspicious_result['explanations'])
 
-        combined = detect_fraud_internal(suspicious)
+        # Without the US (Lumora) fraud model installed, app claims fall back to this model.
+        from unittest import mock
+        with mock.patch('ml_service.lumora_fraud_available', return_value=False):
+            combined = detect_fraud_internal(suspicious)
         self.assertEqual(combined['model'], 'vehicle_fraud')

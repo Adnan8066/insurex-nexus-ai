@@ -12,6 +12,13 @@ class ClaimAssessmentSerializer(serializers.ModelSerializer):
     def get_triage_priority_score(self, obj):
         return obj.fraud_risk_score
 
+    # Cut-off (percent) at which the total-loss model calls a claim a likely total loss.
+    total_loss_threshold = serializers.SerializerMethodField()
+
+    def get_total_loss_threshold(self, obj):
+        from ml_service import total_loss_threshold
+        return total_loss_threshold()
+
     class Meta:
         model = ClaimAssessment
         fields = [
@@ -19,7 +26,7 @@ class ClaimAssessmentSerializer(serializers.ModelSerializer):
             'status', 'model_version', 'predicted_repair_cost', 'cost_breakdown',
             'repair_time_estimate_days', 'comparable_claims_count', 'fraud_risk_score',
             'triage_heuristic_version', 'risk_level', 'risk_factors', 'behavioral_indicators', 'network_analysis',
-            'total_loss_probability', 'claim_priority', 'ai_recommendation',
+            'total_loss_probability', 'total_loss_threshold', 'claim_priority', 'ai_recommendation',
             'confidence', 'contributing_factors', 'explanation', 'assessed_at', 'created_at',
             'updated_at', 'reviewed_by', 'reviewed_by_name', 'reviewed_at'
         ]

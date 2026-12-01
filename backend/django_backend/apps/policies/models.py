@@ -64,9 +64,30 @@ class Policy(models.Model):
     property_type = models.CharField(_('property type'), max_length=50, blank=True)
     property_year_built = models.IntegerField(_('year built'), blank=True, null=True)
     property_square_footage = models.IntegerField(_('square footage'), blank=True, null=True)
+    # US term details (docs/US_MIGRATION_PLAN.md Phase 2), read by the fraud model.
+    rating_state = models.CharField(_('rating state'), max_length=2, blank=True)
+    garaging_zip = models.CharField(_('garaging ZIP code'), max_length=5, blank=True)
+    sales_channel = models.CharField(_('sales channel'), max_length=20, blank=True, choices=[
+        ('DIRECT_ONLINE', _('Direct online')), ('CALL_CENTER', _('Call center')),
+        ('CAPTIVE_AGENT', _('Captive agent')), ('INDEPENDENT_AGENT', _('Independent agent')),
+    ])
+    payment_plan = models.CharField(_('payment plan'), max_length=20, blank=True, choices=[
+        ('PAID_IN_FULL', _('Paid in full')), ('MONTHLY_EFT', _('Monthly EFT')), ('MONTHLY_CARD', _('Monthly card')),
+    ])
+    bound_at = models.DateTimeField(_('bound at'), blank=True, null=True)
+    renewal_seq = models.PositiveSmallIntegerField(_('renewal number'), default=0)
+    new_business = models.BooleanField(_('new business'), default=True)
+    prior_carrier = models.CharField(_('prior carrier'), max_length=60, blank=True)
+    prior_lapse_days = models.PositiveIntegerField(_('days without cover before this term'), default=0)
+    nsf_payment_count = models.PositiveSmallIntegerField(_('returned payments'), default=0)
+    vehicles_on_term = models.PositiveSmallIntegerField(_('vehicles on the term'), default=1)
+    cancel_date = models.DateField(_('cancelled on'), blank=True, null=True)
+    cancel_reason = models.CharField(_('cancellation reason'), max_length=40, blank=True)
+    # Identifier in the source system (for Lumora: "<term_id>:<vehicle_id>").
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'policies'
         verbose_name = _('policy')

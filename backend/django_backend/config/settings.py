@@ -148,38 +148,10 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# Motor premium tables used by apps/policies/services/rating.py.
-# SPEC = figure from the product spec (IRDAI-style structure).
-# PLACEHOLDER = not in the spec; must be replaced with approved insurer data
-# before these quotes are used for real contracts.
-POLICY_RATING_TABLES = {
-    'rating_version': 'irdai-style-v1',
-    # SPEC: third-party premium by engine capacity (cc), private car, 1 year.
-    'tp_premium': {'under_1000': '2094', 'from_1000_to_1500': '3416', 'above_1500': '7897'},
-    # SPEC: depreciation by vehicle age in years (age taken from the model year).
-    'depreciation': {0: '0.05', 1: '0.15', 2: '0.20', 3: '0.30', 4: '0.40', 5: '0.50'},
-    # PLACEHOLDER: depreciation above 5 years (SPEC says mutually assessed).
-    'depreciation_max': '0.50',
-    # SPEC: no-claim bonus by consecutive claim-free years, applied to the OD part only.
-    'ncb': {0: '0', 1: '0.20', 2: '0.25', 3: '0.35', 4: '0.45', 5: '0.50'},
-    # PLACEHOLDER: OD rate as a share of IDV, inside the SPEC range of about 2.2%–3.2%.
-    'od_rate': {'A': '0.030', 'B': '0.025'},
-    # PLACEHOLDER: registration cities treated as Zone A (metro). Other cities are Zone B.
-    'zone_a_cities': ['mumbai', 'delhi', 'new delhi', 'bengaluru', 'bangalore', 'chennai',
-                      'kolkata', 'hyderabad', 'pune', 'ahmedabad'],
-    # PLACEHOLDER: add-on prices. 'percent' is a share of IDV, 'fixed' is rupees per year.
-    'addons': {
-        'zero_depreciation': {'percent': '0.005'},
-        'engine_protect': {'percent': '0.003'},
-        'roadside_assistance': {'fixed': '600'},
-        'consumables': {'fixed': '400'},
-        'key_protect': {'fixed': '300'},
-    },
-    # PLACEHOLDER: compulsory personal accident cover for the owner-driver (SPEC: about 300–400 a year).
-    'cpa_premium': '350',
-    # SPEC: GST on motor premiums.
-    'gst_rate': '0.18',
-}
+# US personal auto rating (apps/policies/services/rating.py). The tables and state
+# rules live in config/us_rating.py; every figure there is marked SPEC or PLACEHOLDER.
+from .us_rating import US_RATING_TABLES, US_STATE_RULES  # noqa: E402
+
 CLAIM_ANNUAL_DEPRECIATION_RATE = os.environ.get('CLAIM_ANNUAL_DEPRECIATION_RATE', '0.05')
 CLAIM_MAX_DEPRECIATION_RATE = os.environ.get('CLAIM_MAX_DEPRECIATION_RATE', '0.80')
 

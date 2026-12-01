@@ -14,6 +14,11 @@ from apps.claims.tests import make_customer_records
 
 class RepairEstimateTests(TestCase):
     def setUp(self):
+        # These tests cover the Indian estimate, which app claims use when the US (Lumora)
+        # repair-cost model is not installed.
+        lumora = mock.patch('ml_service.lumora_repair_cost_available', return_value=False)
+        lumora.start()
+        self.addCleanup(lumora.stop)
         self.customer, self.policy, self.vehicle = make_customer_records('repaircust', 'VINREPAIR00000001')
         self.vehicle.make, self.vehicle.model = 'Maruti Suzuki', 'Brezza'
         self.vehicle.purchase_price = Decimal('1000000')

@@ -308,6 +308,13 @@ class ClaimAutoAssessmentTests(ClaimTestBase):
         patcher = mock.patch('apps.assessments.vehicle_fraud.score_claim', return_value=None)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # ...and the installed US (Lumora) fraud model, which app claims use first.
+        lumora = mock.patch('ml_service.lumora_fraud_available', return_value=False)
+        lumora.start()
+        self.addCleanup(lumora.stop)
+        lumora_repair = mock.patch('ml_service.lumora_repair_cost_available', return_value=False)
+        lumora_repair.start()
+        self.addCleanup(lumora_repair.stop)
 
     def submit(self):
         response = self.as_user(self.customer).post('/api/v1/claims/', self.claim_payload(), format='json')

@@ -31,6 +31,22 @@ class VehicleValueValidationMixin:
             raise serializers.ValidationError('Mileage cannot be negative.')
         return value
 
+    def validate_msrp(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError('MSRP must be above zero.')
+        return value
+
+    def validate_garaging_zip(self, value):
+        value = (value or '').strip()
+        if value and not re.fullmatch(r'\d{5}', value):
+            raise serializers.ValidationError('Enter a 5-digit ZIP code.')
+        return value
+
+    def validate_declared_annual_miles(self, value):
+        if value is not None and value > 100000:
+            raise serializers.ValidationError('Enter annual miles of 100,000 or less.')
+        return value
+
 
 class VehicleDocumentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -69,6 +85,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'registration_expiry', 'purchase_date', 'purchase_price', 'current_mileage',
             'fuel_type', 'transmission', 'status', 'engine_size', 'engine_cc', 'ex_showroom_price',
             'registration_city', 'body_style', 'features',
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag', 
             'image_url', 'created_at', 'updated_at', 'documents', 'history'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -87,7 +104,8 @@ class VehicleCreateSerializer(VehicleValueValidationMixin, serializers.ModelSeri
             'license_plate', 'license_state', 'registration_expiry',
             'purchase_date', 'purchase_price', 'current_mileage', 'fuel_type',
             'transmission', 'status', 'engine_size', 'engine_cc', 'ex_showroom_price',
-            'registration_city', 'body_style', 'features'
+            'registration_city', 'body_style', 'features',
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag'
         ]
 
     def validate_vin(self, value):
@@ -118,7 +136,8 @@ class VehicleUpdateSerializer(VehicleValueValidationMixin, serializers.ModelSeri
             'license_state', 'registration_expiry', 'purchase_date', 'purchase_price',
             'current_mileage', 'fuel_type', 'transmission', 'status',
             'engine_size', 'engine_cc', 'ex_showroom_price', 'registration_city',
-            'body_style', 'features', 'image'
+            'body_style', 'features', 'image',
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag'
         ]
 
     def validate_image(self, value):
