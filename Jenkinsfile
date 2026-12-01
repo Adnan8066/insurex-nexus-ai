@@ -72,8 +72,10 @@ pipeline {
         stage('Backend Checks') {
             steps {
                 dir('backend\\django_backend') {
-                    bat 'py -3.12 --version'
-                    bat 'py -3.12 -m venv .venv'
+                    // The Jenkins Windows agent must expose Python 3.12 as `python` on PATH;
+                    // the Python Launcher (`py`) is not installed on every agent.
+                    bat 'python -c "import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 12))"'
+                    bat 'python -m venv .venv'
                     bat '.venv\\Scripts\\python.exe -m pip install --upgrade pip'
                     bat '.venv\\Scripts\\python.exe -m pip install -r requirements.txt'
                     bat '.venv\\Scripts\\python.exe -m pip install pip-audit'
@@ -115,7 +117,8 @@ pipeline {
                 dir('backend\\data\\us') {
                     // Lumora synthetic US book (50K policy terms), regenerated from the fixed seed in
                     // config.yaml so every build gets identical data. Generated files are not committed.
-                    bat 'py -3.12 -m venv .venv'
+                    bat 'python -c "import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 12))"'
+                    bat 'python -m venv .venv'
                     bat '.venv\\Scripts\\python.exe -m pip install --upgrade pip'
                     bat '.venv\\Scripts\\python.exe -m pip install -r requirements.txt'
                     bat '.venv\\Scripts\\python.exe -m motorsynth.generate config.yaml --terms 50000 --out sample'
