@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.claims.fnol import default_fault, derive_loss_cause
 from apps.accounts.models import Role, User, UserProfile
 from apps.claims.models import (
     Claim, ClaimNote, ClaimPriority, ClaimStatus, ClaimStatusHistory, ClaimTimeline,
@@ -122,6 +123,19 @@ CUSTOMERS = [
 ]
 
 
+# Rating segment of each demo model (apps/vehicles/models.py VehicleSegment).
+DEMO_SEGMENTS = {
+    'Civic EX': 'sedan_small', 'RAV4 XLE': 'suv_small', 'F-150 XLT': 'pickup',
+    'Tahoe LT': 'suv_large', 'Camry LE': 'sedan_mid', 'Telluride EX': 'suv_mid',
+}
+
+
+def address_zip(address):
+    """The 5-digit ZIP code at the end of a US street address."""
+    tail = address.strip().split()[-1]
+    return tail if len(tail) == 5 and tail.isdigit() else ''
+
+
 def actual_cash_value(price, model_year, today):
     """Rough ACV for the demo: about 12% a year off the purchase price, never below 20%."""
     age = max(0, today.year - model_year)
@@ -135,7 +149,7 @@ CLAIMS = [
         'number': 'DEMO-CLM-0001', 'plate': 'JKL 4521',
         'story': 'Honest minor collision: rear-ended at a red light, small bill, paid and closed',
         'incident_days_ago': 62, 'incident_time': (17, 40), 'type': IncidentType.COLLISION,
-        'severity': IncidentSeverity.MODERATE, 'vehicles_involved': 2,
+        'severity': IncidentSeverity.MODERATE, 'vehicles_involved': 2, 'fault': 'NOT_AT_FAULT',
         'location': 'N High St & E 5th Ave, Columbus, OH', 'lat': '39.988100', 'lon': '-83.005200',
         'witnesses': True,
         'witness_details': 'A pedestrian at the crosswalk saw the pickup hit the car; the other driver admitted fault.',
@@ -448,6 +462,10 @@ class Command(BaseCommand):
                 'purchase_date': datetime(*v['purchase']).date(), 'purchase_price': Decimal(v['price']),
                 'current_mileage': v['mileage'], 'fuel_type': v['fuel'], 'transmission': v['transmission'],
                 'engine_size': Decimal(v['engine']), 'body_style': v['body'],
+                # US rating details: the price when new stands in for MSRP.
+                'msrp': Decimal(v['price']), 'segment': DEMO_SEGMENTS.get(v['model'], ''),
+                'garaging_zip': address_zip(spec['address']), 'declared_annual_miles': 12000,
+                'declared_usage': 'commute', 'adas_equipped': v['year'] >= 2020,
                 'registration_expiry': datetime(*v['purchase']).date().replace(year=v['purchase'][0] + 15),
                 'status': VehicleStatus.ACTIVE,
             })
@@ -494,6 +512,7 @@ class Command(BaseCommand):
                          + spec.get('witnesses', False) * 0.08 + spec['police_report'] * 0.08)
         adjuster = self.users[spec['adjuster']] if spec['adjuster'] else None
         investigator = self.users['investigator'] if 'investigation' in spec else None
+        fault = spec.get('fault') or default_fault(spec['type']) or 'AT_FAULT'
         defaults = {
             'customer': vehicle.customer, 'policy': vehicle.policy, 'vehicle': vehicle,
             'incident_date': self.today - timedelta(days=spec['incident_days_ago']),
@@ -511,6 +530,11 @@ class Command(BaseCommand):
             'description': spec['description'], 'status': final_status, 'priority': spec['priority'],
             'assigned_adjuster': adjuster, 'assigned_investigator': investigator,
             'closed_at': self._at(*spec['steps'][-1][1:3]) if final_status == ClaimStatus.CLOSED else None,
+            # US first notice of loss (apps/claims/fnol.py), as the claim form records it.
+            'reported_at': submitted_at, 'reported_by': 'INSURED', 'report_channel': 'WEB',
+            'loss_city': spec['location'].split(',')[-2].strip(), 'loss_state': spec['location'].split(',')[-1].strip(),
+            'fault_indicator': fault, 'loss_cause': derive_loss_cause(spec['type'], spec['vehicles_involved'], fault),
+            'operator_listed': True, 'occupants_in_vehicle': 1,
         }
         claim, _ = Claim.objects.update_or_create(claim_number=spec['number'], defaults=defaults)
         # submitted_at is auto_now_add; the late-report fraud rule reads it, so backdate it.

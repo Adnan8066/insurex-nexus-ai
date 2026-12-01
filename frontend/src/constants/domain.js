@@ -25,7 +25,7 @@ export const INCIDENT_TYPES = [
   { value: 'water_damage', label: 'Flood / water damage', hint: 'Flooding or water entering the vehicle' },
   { value: 'hail', label: 'Hail / storm', hint: 'Hail, falling branches or storm damage' },
   { value: 'animal', label: 'Animal strike', hint: 'Hit an animal' },
-  { value: 'glass', label: 'Glass breakage', hint: 'Windscreen or windows only' },
+  { value: 'glass', label: 'Glass breakage', hint: 'Windshield or windows only' },
   { value: 'other', label: 'Something else', hint: 'Describe it in your own words' },
 ]
 

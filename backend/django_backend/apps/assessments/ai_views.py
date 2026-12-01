@@ -182,7 +182,7 @@ def _sync_fraud_alert(claim, assessment):
 
 def predict_repair_cost_internal(claim):
     """App claims use the US repair-cost model trained on Lumora when it is installed. Without
-    it they get the calibrated Indian estimate (repair_estimate.py); the dataset repair-cost model
+    it they get the rule-based US estimate (repair_estimate.py); the dataset repair-cost model
     is used for rows imported from a dataset, and for app vehicles with no purchase price."""
     if not (claim.ai_assessment or {}).get('source_data'):
         from ml_service import lumora_repair_cost_available, predict_repair_cost_lumora

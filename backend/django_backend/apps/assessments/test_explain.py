@@ -56,21 +56,26 @@ class FraudExplanationTests(SimpleTestCase):
 
 
 class RepairAndTotalLossTests(SimpleTestCase):
-    def test_repair_estimate_breakdown_and_inflated_claim(self):
-        result = explain_repair_cost(_claim(claim_amount=172300), {
-            'cost': 54500, 'time_estimate': 7,
-            'breakdown': {'labour': 12000, 'parts': 42500, 'severity': 'major',
-                          'segment': 'hatchback/sedan', 'ex_showroom_price': 760000},
+    def test_rule_based_estimate_and_inflated_claim(self):
+        result = explain_repair_cost(_claim(claim_amount=7520), {
+            'cost': 2349.03, 'time_estimate': 7,
+            'breakdown': {'severity': 'major', 'actual_cash_value': 15660.19, 'total_loss': False},
         })
-        self.assertEqual(result['summary'], 'Estimated repair $54,500 = shop labor $12,000 + parts $42,500, '
-                                            'for major damage to a hatchback or sedan that costs $760,000 new.')
+        self.assertIn('Estimated repair $2,349 for major damage to a car worth about $15,660', result['summary'])
+        self.assertIn('Typical repair time: 7 days.', result['details'])
         self.assertIn('3.2 times this estimate', result['details'][-1])
 
-    def test_constructive_total_loss(self):
+    def test_total_loss_paid_at_acv(self):
         result = explain_repair_cost(_claim(), {
-            'cost': 342000, 'breakdown': {'constructive_total_loss': True, 'insured_declared_value': 342000},
+            'cost': 15660.19, 'breakdown': {'total_loss': True, 'actual_cash_value': 15660.19},
         })
-        self.assertIn('treated as a write-off', result['summary'])
+        self.assertIn('treated as a total loss', result['summary'])
+
+    def test_model_estimate_shows_likely_range(self):
+        result = explain_repair_cost(_claim(claim_amount=6000), {
+            'cost': 6810, 'breakdown': {'model': 'lumora_repair_cost', 'range_low': 2570, 'range_high': 14280},
+        })
+        self.assertIn('Likely range $2,570 to $14,280', result['details'][0])
 
     def test_model_estimate_without_breakdown(self):
         result = explain_repair_cost(_claim(claim_amount=60000), {'cost': 65863.92, 'breakdown': {}})

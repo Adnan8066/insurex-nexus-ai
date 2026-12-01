@@ -50,10 +50,10 @@ export function PlanCompare() {
   const selected = plans.filter((plan) => selectedIds.includes(plan.id))
 
   const comparisonRows = [
-    ['Sample base tariff (not a quote)', (plan) => formatCurrency(plan.base_premium_estimate_inr, 'INR', 'en-IN')],
-    ['Deductible', (plan) => (plan.deductible_inr ? formatCurrency(plan.deductible_inr, 'INR', 'en-IN') : 'Nil')],
-    ['Maximum claim amount', (plan) => formatCurrency(plan.max_claim_inr, 'INR', 'en-IN')],
-    ['Own damage cover', (plan) => yesNo(plan.own_damage_cover)],
+    ['Sample annual premium (not a quote)', (plan) => formatCurrency(plan.base_premium_estimate_usd)],
+    ['Collision / comprehensive deductible', (plan) => (plan.deductible_usd ? formatCurrency(plan.deductible_usd) : 'None')],
+    ['Liability limits (example)', (plan) => plan.liability_limits_example || '-'],
+    ['Covers damage to your own car', (plan) => yesNo(plan.physical_damage_cover)],
     ['Roadside assistance', (plan) => yesNo(plan.roadside_assistance)],
     ['Coverage', (plan) => plan.coverage_sections.join('; ')],
     ['Mandatory covers', (plan) => plan.mandatory_covers.join('; ')],
@@ -86,8 +86,8 @@ export function PlanCompare() {
                   <CardHeader title={plan.name} subtitle={plan.category} />
                   <CardContent className="space-y-3">
                     <p className="text-2xl font-bold text-gray-900">
-                      {formatCurrency(plan.base_premium_estimate_inr, 'INR', 'en-IN')}
-                      <span className="text-sm font-normal text-gray-500"> / year (sample base tariff)</span>
+                      {formatCurrency(plan.base_premium_estimate_usd)}
+                      <span className="text-sm font-normal text-gray-500"> / year (sample)</span>
                     </p>
                     <p className="text-xs text-gray-500">
                       Sample figure only. Your premium is calculated for your own vehicle when you request a quote.

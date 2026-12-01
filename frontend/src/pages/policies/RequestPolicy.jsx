@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle, Clock, ShieldCheck } from 'lucide-react'
-import { addYears, format, parseISO, subDays } from 'date-fns'
+import { addMonths, format, parseISO, subDays } from 'date-fns'
 import { policyService, vehicleService } from '../../services'
 import { formatApiError } from '../../services/api'
 import { useAuth } from '../../context/useAuth'
 import { policyTiers } from '../../data/policyTiers'
+import { defaultCoverage, emptyDriver, stateForZip, toRatingPayload } from '../../data/usAutoRules'
+import { UsCoverageFields } from '../../components/policies/UsCoverageFields'
+import { QuoteBreakdown } from '../../components/policies/QuoteBreakdown'
 import { Card, CardContent, CardHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -20,21 +23,9 @@ const FREQUENCY_OPTIONS = [
   { value: 'quarterly', label: 'Quarterly' },
   { value: 'monthly', label: 'Monthly' },
 ]
-// Add-ons that have a price in the premium rules (settings.POLICY_RATING_TABLES.addons).
-const ADDON_OPTIONS = [
-  { code: 'zero_depreciation', label: 'Zero depreciation' },
-  { code: 'engine_protect', label: 'Engine protection' },
-  { code: 'roadside_assistance', label: 'Roadside assistance' },
-  { code: 'consumables', label: 'Consumables' },
-  { code: 'key_protect', label: 'Key protect' },
-]
-const NCB_OPTIONS = [0, 1, 2, 3, 4, 5].map((years) => ({
-  value: String(years),
-  label: years === 0 ? 'No claim-free years' : `${years} claim-free year${years > 1 ? 's' : ''}`,
-}))
 const tierOptions = policyTiers.map((tier) => ({ value: tier.id, label: `${tier.name} (${tier.category})` }))
 const today = () => format(new Date(), 'yyyy-MM-dd')
-const oneYearFrom = (start) => format(subDays(addYears(parseISO(start), 1), 1), 'yyyy-MM-dd')
+const termEnd = (start, months) => format(subDays(addMonths(parseISO(start), Number(months) || 12), 1), 'yyyy-MM-dd')
 
 // Customer-facing request: the premium is calculated on the server from the vehicle
 // record and the choices below. The quote is saved for staff review and only becomes
@@ -46,8 +37,9 @@ export function RequestPolicy() {
   const [pendingRequest, setPendingRequest] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [form, setForm] = useState({ tierId: policyTiers[0].id, ncbYears: '0', startDate: today(), paymentFrequency: 'annual' })
-  const [addOns, setAddOns] = useState([])
+  const [form, setForm] = useState({ tierId: policyTiers[0].id, startDate: today(), paymentFrequency: 'annual' })
+  const [coverage, setCoverage] = useState(() => defaultCoverage())
+  const [drivers, setDrivers] = useState(() => [{ ...emptyDriver(), name: user?.name || '' }])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(null)
@@ -63,6 +55,8 @@ export function RequestPolicy() {
         if (cancelled) return
         const applications = Array.isArray(applicationsRes) ? applicationsRes : applicationsRes.results || []
         setVehicle(vehicleRes)
+        // Start from the state where the vehicle is garaged.
+        setCoverage(defaultCoverage(stateForZip(vehicleRes.garaging_zip)))
         setPendingRequest(applications.find((item) => String(item.policy_terms?.vehicle) === String(vehicleRes.id)) || null)
       } catch (err) {
         if (!cancelled) setLoadError(formatApiError(err, 'Could not load this vehicle.'))
@@ -79,20 +73,15 @@ export function RequestPolicy() {
   const vehicleName = vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : ''
   const missingVehicleDetails = vehicle
     ? [
-        !vehicle.ex_showroom_price && 'ex-showroom price',
-        !vehicle.engine_cc && 'engine capacity (cc)',
-        !vehicle.registration_city && 'registration city',
+        includesOwnDamage && !vehicle.msrp && 'MSRP',
+        !vehicle.garaging_zip && 'garaging ZIP code',
+        (vehicle.declared_annual_miles === null || vehicle.declared_annual_miles === undefined) && 'miles driven per year',
       ].filter(Boolean)
     : []
 
   const handleChange = (event) => {
     const { name, value } = event.target
     setForm((current) => ({ ...current, [name]: value }))
-    setError('')
-  }
-
-  const toggleAddOn = (code) => {
-    setAddOns((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]))
     setError('')
   }
 
@@ -105,26 +94,25 @@ export function RequestPolicy() {
     setSubmitting(true)
     setError('')
     try {
-      const exShowroom = Number(vehicle.ex_showroom_price)
+      const value = Number(vehicle.msrp) || 1
       const result = await policyService.createPolicyQuote({
         customer: Number(user.id),
         policy_type: tier.type,
         applicant_details: { name: user.name || '', email: user.email || '' },
         asset_details: { vehicle_id: vehicle.id, vehicle_description: `${vehicleName} (${vehicle.license_plate})` },
         risk_factors: {},
-        // The server recalculates the insured value (IDV) and deductible from the plan and vehicle.
-        asset_value: exShowroom,
-        coverage_limit: exShowroom,
+        // The server rates the quote and sets the value, limit, deductible and dates itself.
+        asset_value: value,
+        coverage_limit: value,
         deductible: tier.deductible,
         risk_score: 0,
         policy_terms: {
           start_date: form.startDate,
-          end_date: oneYearFrom(form.startDate),
+          end_date: termEnd(form.startDate, coverage.termMonths),
           payment_frequency: form.paymentFrequency,
           auto_renew: true,
           vehicle: vehicle.id,
-          ncb_years: Number(form.ncbYears),
-          add_ons: includesOwnDamage ? addOns : [],
+          rating: toRatingPayload(coverage, drivers, tier.type),
           coverage: {
             policy_plan: {
               id: tier.id,
@@ -174,8 +162,6 @@ export function RequestPolicy() {
 
   const request = submitted || pendingRequest
   if (request) {
-    const breakdown = request.rating_breakdown || {}
-    const lines = breakdown.lines || []
     return (
       <div className="page mx-auto max-w-3xl space-y-6">
         {backLink}
@@ -191,36 +177,13 @@ export function RequestPolicy() {
               </div>
             </div>
             <div className="rounded-xl bg-gray-50 p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm text-gray-500">Quoted annual premium (incl. GST)</p>
-                {breakdown.tariff_source === 'INDICATIVE_DEMO_TARIFF' && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Indicative / Demo Tariff</span>
-                )}
-              </div>
-              <p className="text-3xl font-bold text-gray-900">{formatCurrency(Number(request.quoted_premium))}</p>
-              <dl className="mt-4 divide-y divide-gray-200 text-sm">
-                {lines.map((line) => (
-                  <div key={line.label} className="flex justify-between gap-4 py-2">
-                    <dt className="text-gray-600">{line.label}</dt>
-                    <dd className="font-medium text-gray-900">{formatCurrency(Number(line.amount))}</dd>
-                  </div>
-                ))}
-              </dl>
+              <QuoteBreakdown application={request} />
             </div>
             <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div><dt className="text-gray-500">Plan</dt><dd className="font-medium">{request.policy_terms?.coverage?.policy_plan?.name || request.policy_type}</dd></div>
-              <div><dt className="text-gray-500">Insured value (IDV)</dt><dd className="font-medium">{formatCurrency(Number(request.coverage_limit))}</dd></div>
-              {breakdown.depreciation_percent && (
-                <div><dt className="text-gray-500">Depreciation for age</dt><dd className="font-medium">{Number(breakdown.depreciation_percent).toFixed(0)}% ({breakdown.vehicle_age_years} yr)</dd></div>
-              )}
-              {breakdown.zone && (
-                <div><dt className="text-gray-500">Zone</dt><dd className="font-medium">{breakdown.zone === 'A' ? 'Zone A (metro)' : 'Zone B'}</dd></div>
-              )}
-              <div><dt className="text-gray-500">Deductible</dt><dd className="font-medium">{formatCurrency(Number(request.deductible))}</dd></div>
               <div><dt className="text-gray-500">Cover period</dt><dd className="font-medium">{formatDate(request.policy_terms?.start_date)} – {formatDate(request.policy_terms?.end_date)}</dd></div>
               <div><dt className="text-gray-500">Requested</dt><dd className="font-medium">{formatDate(request.created_at)}</dd></div>
             </dl>
-            <p className="text-xs text-gray-500">This is an estimate from the premium rules. The final premium is confirmed when the policy is issued.</p>
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="primary"><Link to={`/vehicles/${vehicle.id}`}>Back to vehicle</Link></Button>
               <Button asChild variant="outline"><Link to="/my-policy-requests">Track my requests</Link></Button>
@@ -259,36 +222,20 @@ export function RequestPolicy() {
               <p className="mt-2">Deductible: {formatCurrency(tier.deductible)}</p>
             </div>
 
-            {includesOwnDamage && (
-              <fieldset className="space-y-2">
-                <legend className="input-label">Add-ons (optional)</legend>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {ADDON_OPTIONS.map((option) => (
-                    <label key={option.code} className="flex items-center gap-2 text-sm text-gray-700">
-                      <input type="checkbox" checked={addOns.includes(option.code)} onChange={() => toggleAddOn(option.code)} />
-                      {option.label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
+            <UsCoverageFields
+              policyType={tier.type}
+              coverage={coverage}
+              onCoverageChange={(next) => { setCoverage(next); setError('') }}
+              drivers={drivers}
+              onDriversChange={(next) => { setDrivers(next); setError('') }}
+            />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {includesOwnDamage && (
-                <Select
-                  label="No-claim bonus (claim-free years)"
-                  name="ncbYears"
-                  value={form.ncbYears}
-                  onChange={handleChange}
-                  options={NCB_OPTIONS}
-                  hint="Years in a row with no claim on your previous policy. It discounts the own-damage part only."
-                />
-              )}
               <Input label="Cover starts on" name="startDate" type="date" min={today()} value={form.startDate} onChange={handleChange} required />
               <Select label="Pay premium" name="paymentFrequency" value={form.paymentFrequency} onChange={handleChange} options={FREQUENCY_OPTIONS} />
               <div className="input-group">
                 <span className="input-label">Cover ends on</span>
-                <p className="py-2 text-sm text-gray-700">{form.startDate ? formatDate(oneYearFrom(form.startDate)) : '—'}</p>
+                <p className="py-2 text-sm text-gray-700">{form.startDate ? formatDate(termEnd(form.startDate, coverage.termMonths)) : '—'}</p>
               </div>
             </div>
             {error && <Alert>{error}</Alert>}
