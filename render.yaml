@@ -3,6 +3,9 @@ services:
     name: insurex-nexus-api
     runtime: python
     plan: free
+    # Deploys come from the CI/CD workflow (.github/workflows/ci-cd.yml) through a deploy hook,
+    # only after the frontend and backend checks pass.
+    autoDeploy: false
     buildCommand: pip install -r backend/requirements.txt && python backend/django_backend/manage.py collectstatic --no-input && python backend/django_backend/manage.py migrate && python backend/django_backend/manage.py ensure_admin
     startCommand: python -m gunicorn config.wsgi:application --chdir backend/django_backend --bind 0.0.0.0:$PORT
     healthCheckPath: /api/health/

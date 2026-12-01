@@ -7,6 +7,9 @@ import { Input, Select } from '../../components/forms/FormFields'
 import { policyService, vehicleService } from '../../services'
 import { useAuth } from '../../context/useAuth'
 import { policyTiers } from '../../data/policyTiers'
+import { defaultCoverage, emptyDriver, toRatingPayload } from '../../data/usAutoRules'
+import { UsCoverageFields } from '../../components/policies/UsCoverageFields'
+import { QuoteBreakdown } from '../../components/policies/QuoteBreakdown'
 import { formatCurrency } from '../../utils/helpers'
 import { formatApiError } from '../../services/api'
 import { POLICY_STATUSES, POLICY_TYPES } from '../../constants/domain'
@@ -29,6 +32,9 @@ export function PolicyForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [quote, setQuote] = useState(null)
+  // US rating details for auto quotes (state, limits, deductibles, drivers).
+  const [usCoverage, setUsCoverage] = useState(() => defaultCoverage())
+  const [drivers, setDrivers] = useState(() => [emptyDriver()])
   const [formData, setFormData] = useState({
     customer: searchParams.get('customer') || '',
     agent: user?.role === 'employee' ? String(user.id) : '',
@@ -43,7 +49,6 @@ export function PolicyForm() {
     deductible: '500',
     assetValue: '',
     coverageLimit: '',
-    ncbYears: '0',
     paymentFrequency: 'annual',
     autoRenew: true,
     propertyAddress: '',
@@ -184,7 +189,7 @@ export function PolicyForm() {
           coverage_sections: selectedTier.coverageSections,
           mandatory_covers: selectedTier.mandatoryCovers,
           addons: selectedTier.addons,
-          base_premium_estimate_inr: selectedTier.basePremium,
+          base_premium_estimate_usd: selectedTier.basePremium,
           estimate_source: 'User-provided draft; not an insurer quote',
         },
       } : Object.fromEntries(Object.entries(formData.coverage || {}).filter(([key]) => key !== 'policy_plan'))
@@ -205,15 +210,15 @@ export function PolicyForm() {
             vehicle_description: selectedVehicle?.label || '',
             declared_value: Number(formData.assetValue),
           },
-          risk_factors: { source: 'premium from vehicle record and NCB' },
-          asset_value: Number(formData.assetValue),
-          // The server recalculates the insured value (IDV), deductible and premium from the vehicle record.
-          coverage_limit: Number(formData.coverageLimit),
-          deductible: Number(formData.deductible),
+          risk_factors: { source: 'premium from the vehicle record and US rating rules' },
+          // The server rates the quote and sets the value, limit, deductible and dates itself.
+          asset_value: Number(selectedVehicle?.msrp) || 1,
+          coverage_limit: Number(selectedVehicle?.msrp) || 1,
+          deductible: Number(formData.deductible) || 0,
           risk_score: 0,
           policy_terms: {
             agent: formData.agent ? Number(formData.agent) : null,
-            ncb_years: Number(formData.ncbYears) || 0,
+            ...(isAutoPolicy ? { rating: toRatingPayload(usCoverage, drivers, formData.type) } : {}),
             start_date: formData.startDate,
             end_date: formData.endDate,
             payment_frequency: formData.paymentFrequency,
@@ -284,7 +289,7 @@ export function PolicyForm() {
               options={[
                 ...policyTiers.map((tier) => ({
                   value: tier.id,
-                  label: `${tier.id} · ${tier.name} · ${formatCurrency(tier.basePremium, 'INR', 'en-IN')}/yr (estimate)`,
+                  label: `${tier.id} · ${tier.name} · ${formatCurrency(tier.basePremium)}/yr (sample)`,
                 })),
                 { value: 'custom', label: 'Other / custom policy' },
               ]}
@@ -295,10 +300,10 @@ export function PolicyForm() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div><span className="font-medium text-gray-500">Category</span><p>{selectedTier.category}</p></div>
-                  <div><span className="font-medium text-gray-500">Base premium estimate</span><p>{formatCurrency(selectedTier.basePremium, 'INR', 'en-IN')} per year</p></div>
+                  <div><span className="font-medium text-gray-500">Sample annual premium</span><p>{formatCurrency(selectedTier.basePremium)} per year</p></div>
                   <div><span className="font-medium text-gray-500">Coverage sections</span><p>{selectedTier.coverageSections.join('; ') || 'None listed'}</p></div>
                   <div><span className="font-medium text-gray-500">Mandatory covers</span><p>{selectedTier.mandatoryCovers.join('; ') || 'None listed'}</p></div>
-                  <div><span className="font-medium text-gray-500">Compulsory deductible estimate</span><p>{formatCurrency(selectedTier.deductible, 'INR', 'en-IN')}</p></div>
+                  <div><span className="font-medium text-gray-500">Physical damage deductible</span><p>{selectedTier.deductible ? formatCurrency(selectedTier.deductible) : 'None'}</p></div>
                   <div><span className="font-medium text-gray-500">Available add-ons</span><p>{selectedTier.addons.join(', ') || 'None listed'}</p></div>
                 </div>
               </div>
@@ -323,12 +328,8 @@ export function PolicyForm() {
             ]} />}
             <Input label="Start Date" name="startDate" type="date" value={formData.startDate} onChange={handleChange} required />
             <Input label="End Date" name="endDate" type="date" value={formData.endDate} onChange={handleChange} required />
-            <Input label={selectedTier ? 'Annual premium (INR estimate)' : 'Premium'} name="premium" type="number" min="0" step="0.01" value={formData.premium} onChange={handleChange} required />
-            <Input label={selectedTier ? 'Compulsory deductible (INR estimate)' : 'Deductible'} name="deductible" type="number" min="0" step="0.01" value={formData.deductible} onChange={handleChange} required />
-            {!isEdit && <>
-              <Input label="Declared asset value (INR)" name="assetValue" type="number" min="0.01" step="0.01" value={formData.assetValue} onChange={handleChange} required />
-              <Input label="No-claim years (0–5)" name="ncbYears" type="number" min="0" max="5" step="1" value={formData.ncbYears} onChange={handleChange} required />
-            </>}
+            <Input label={selectedTier ? 'Premium (set by the quote)' : 'Premium'} name="premium" type="number" min="0" step="0.01" value={formData.premium} onChange={handleChange} required />
+            <Input label="Deductible" name="deductible" type="number" min="0" step="0.01" value={formData.deductible} onChange={handleChange} required />
             <Select label="Payment Frequency" name="paymentFrequency" value={formData.paymentFrequency} onChange={handleChange} options={[
               { value: 'annual', label: 'Annual' }, { value: 'semi_annual', label: 'Semi-Annual' },
               { value: 'quarterly', label: 'Quarterly' }, { value: 'monthly', label: 'Monthly' },
@@ -345,16 +346,7 @@ export function PolicyForm() {
               <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold text-amber-800">Indicative / Demo Tariff</span>
             )}
           </h2>
-          <p className="mt-2 text-sm text-gray-700">Annual estimate: {formatCurrency(quote.quoted_premium, 'INR', 'en-IN')}</p>
-          <dl className="mt-3 divide-y divide-blue-100 text-sm">
-            {(quote.rating_breakdown?.lines || []).map((line) => (
-              <div key={line.label} className="flex justify-between gap-4 py-1.5">
-                <dt className="text-gray-700">{line.label}</dt>
-                <dd className="font-medium text-gray-900">{formatCurrency(Number(line.amount), 'INR', 'en-IN')}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-2 text-sm text-gray-700">Insured value (IDV): {formatCurrency(Number(quote.coverage_limit), 'INR', 'en-IN')}</p>
+          <div className="mt-3"><QuoteBreakdown application={quote} /></div>
           <p className="mt-2 text-xs text-amber-800">This estimate uses demonstration rating factors, not approved insurer pricing. Review it before issuing.</p>
         </section>}
 
@@ -387,6 +379,21 @@ export function PolicyForm() {
             </div>
           </section>
         ) : null}
+
+        {isAutoPolicy && !isEdit && (
+          <section className="card">
+            <div className="card-header"><h2 className="card-title">Coverage, limits and drivers</h2></div>
+            <div className="card-content">
+              <UsCoverageFields
+                policyType={formData.type}
+                coverage={usCoverage}
+                onCoverageChange={(next) => { setUsCoverage(next); setQuote(null) }}
+                drivers={drivers}
+                onDriversChange={(next) => { setDrivers(next); setQuote(null) }}
+              />
+            </div>
+          </section>
+        )}
 
         <div className="flex justify-end gap-3">
           <Button asChild variant="ghost"><Link to="/policies">Cancel</Link></Button>

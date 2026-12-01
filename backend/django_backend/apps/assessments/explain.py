@@ -34,7 +34,6 @@ _SEVERITY_WORDS = {
 }
 
 
-_SEGMENT_WORDS = {'hatchback/sedan': 'a hatchback or sedan', 'suv/muv': 'an SUV or MUV'}
 
 
 def _number(value):
@@ -190,20 +189,21 @@ def explain_repair_cost(claim, predicted_cost):
         return {'summary': 'No repair cost estimate is available for this claim.', 'details': []}
     breakdown = predicted_cost.get('breakdown') or {}
     details = []
-    if breakdown.get('constructive_total_loss'):
-        idv = breakdown.get('insured_declared_value')
+    acv = breakdown.get('actual_cash_value')
+    if breakdown.get('total_loss'):
         summary = (f"Estimated payout {dollars(cost)}: the repair would cost more than 75% of the car's "
-                   f"insured value ({dollars(idv)}), so it is treated as a write-off.")
-    elif 'labour' in breakdown and 'parts' in breakdown:
+                   f"actual cash value ({dollars(acv)}), so it is treated as a total loss.")
+    elif acv is not None:
         severity = _SEVERITY_WORDS.get(breakdown.get('severity'), breakdown.get('severity') or '')
-        car = _SEGMENT_WORDS.get(breakdown.get('segment'), 'a car')
-        summary = (f"Estimated repair {dollars(cost)} = shop labor {dollars(breakdown['labour'])} + parts "
-                   f"{dollars(breakdown['parts'])}, for {severity} damage to {car} "
-                   f"that costs {dollars(breakdown.get('ex_showroom_price', 0))} new.")
+        summary = (f"Estimated repair {dollars(cost)} for {severity} damage to a car worth about "
+                   f"{dollars(acv)} (rule of thumb from US claims, used when the AI model is not available).")
         if predicted_cost.get('time_estimate'):
             details.append(f"Typical repair time: {_count(predicted_cost['time_estimate'], 'day', 'days')}.")
     else:
         summary = f"Estimated repair {dollars(cost)}, predicted by the AI model from similar past claims."
+        low, high = breakdown.get('range_low'), breakdown.get('range_high')
+        if low is not None and high is not None:
+            details.append(f"Likely range {dollars(low)} to {dollars(high)}; about 3 in 4 similar claims fall inside it.")
     claimed = _number(getattr(claim, 'claim_amount', None))
     if claimed and cost:
         ratio = claimed / cost
@@ -230,8 +230,8 @@ def explain_total_loss(claim, probability, predicted_cost):
     incident = getattr(claim, 'incident_date', None)
     if year and incident:
         details.append(f"The car is {_count(max(0, incident.year - year), 'year', 'years')} old.")
-    if (predicted_cost.get('breakdown') or {}).get('constructive_total_loss'):
-        details.append("The estimated repair is above 75% of the car's insured value.")
+    if (predicted_cost.get('breakdown') or {}).get('total_loss'):
+        details.append("The estimated repair is above 75% of the car's actual cash value.")
     return {'summary': f"{p:.0f}% chance the car is a write-off ({outlook}).", 'details': details}
 
 

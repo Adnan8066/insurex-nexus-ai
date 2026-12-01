@@ -85,7 +85,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'registration_expiry', 'purchase_date', 'purchase_price', 'current_mileage',
             'fuel_type', 'transmission', 'status', 'engine_size', 'engine_cc', 'ex_showroom_price',
             'registration_city', 'body_style', 'features',
-            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag', 
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag', 'adas_equipped',
             'image_url', 'created_at', 'updated_at', 'documents', 'history'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -105,7 +105,7 @@ class VehicleCreateSerializer(VehicleValueValidationMixin, serializers.ModelSeri
             'purchase_date', 'purchase_price', 'current_mileage', 'fuel_type',
             'transmission', 'status', 'engine_size', 'engine_cc', 'ex_showroom_price',
             'registration_city', 'body_style', 'features',
-            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag'
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag', 'adas_equipped'
         ]
 
     def validate_vin(self, value):
@@ -137,7 +137,7 @@ class VehicleUpdateSerializer(VehicleValueValidationMixin, serializers.ModelSeri
             'current_mileage', 'fuel_type', 'transmission', 'status',
             'engine_size', 'engine_cc', 'ex_showroom_price', 'registration_city',
             'body_style', 'features', 'image',
-            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag'
+            'msrp', 'segment', 'garaging_zip', 'declared_annual_miles', 'declared_usage', 'lienholder_flag', 'adas_equipped'
         ]
 
     def validate_image(self, value):

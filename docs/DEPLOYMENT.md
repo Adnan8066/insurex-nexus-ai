@@ -58,6 +58,27 @@ python manage.py import_project_datasets
 Remove-Item Env:DATABASE_URL   # back to the local SQLite database
 ```
 
+## 6. Automatic deploys after CI (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
+
+1. **Frontend checks:** `npm ci`, lint, tests, build and `npm audit --audit-level=high`.
+2. **Backend checks:** `ruff`, `manage.py check`, a missing-migration check and the full `pytest` suite.
+3. **Deploy:** only for pushes to `main`, and only when both check jobs pass. It starts a Render deploy through a deploy hook and publishes the frontend with the Vercel CLI.
+
+Add two repository secrets once (GitHub: **Settings → Secrets and variables → Actions → New repository secret**):
+
+| Secret | Where to get it |
+| --- | --- |
+| `RENDER_DEPLOY_HOOK_URL` | Render dashboard → `insurex-nexus-api` → **Settings → Deploy Hook** |
+| `VERCEL_TOKEN` | vercel.com → **Account Settings → Tokens** → create a token |
+
+Without a secret, the matching deploy step is skipped with a warning and the checks still run.
+
+`render.yaml` sets `autoDeploy: false`, so Render deploys only when the workflow calls the hook, never for a failing commit. If the service was created before this change, also turn off **Auto-Deploy** under the service's **Settings** in Render. Deploy the frontend through the workflow instead of running `vercel --prod` by hand.
+
+Jenkins (`Jenkinsfile`) remains the full ML pipeline: it regenerates the synthetic US data, trains the models and runs the model quality gates.
+
 ## Free-plan limitations
 
 - **Cold starts:** open the site a minute before a demo so the API wakes up.

@@ -11,6 +11,7 @@ import { useAuth } from '../../context/useAuth'
 import { formatApiError } from '../../services/api'
 import { Alert } from '../../components/ui/Alert'
 import { LoadingState } from '../../components/ui/LoadingSpinner'
+import { VEHICLE_SEGMENTS, VEHICLE_USAGES } from '../../data/usAutoRules'
 
 // 17 characters; letters and digits except I, O and Q (same rule as the backend).
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
@@ -73,7 +74,8 @@ export function VehicleForm() {
     customer: searchParams.get('customer') || '', policy: '', make: '', model: '', year: new Date().getFullYear(),
     vin: '', licensePlate: '', licenseState: '', color: '', fuelType: 'gasoline', transmission: 'automatic',
     currentMileage: '', registrationExpiry: '', purchaseDate: '', purchasePrice: '', status: 'active',
-    engineCc: '', exShowroomPrice: '', registrationCity: '',
+    msrp: '', segment: '', bodyStyle: '', garagingZip: '', declaredAnnualMiles: '', declaredUsage: 'commute',
+    lienholder: false, adas: false,
   })
   const [loading, setLoading] = useState(false)
   const [loadingVehicle, setLoadingVehicle] = useState(isEdit)
@@ -122,9 +124,14 @@ export function VehicleForm() {
               registrationExpiry: vehicle.registration_expiry || '',
               purchaseDate: vehicle.purchase_date || '',
               purchasePrice: vehicle.purchase_price || '',
-              engineCc: vehicle.engine_cc ?? '',
-              exShowroomPrice: vehicle.ex_showroom_price || '',
-              registrationCity: vehicle.registration_city || '',
+              msrp: vehicle.msrp || '',
+              segment: vehicle.segment || '',
+              bodyStyle: vehicle.body_style || '',
+              garagingZip: vehicle.garaging_zip || '',
+              declaredAnnualMiles: vehicle.declared_annual_miles ?? '',
+              declaredUsage: vehicle.declared_usage || 'commute',
+              lienholder: Boolean(vehicle.lienholder_flag),
+              adas: Boolean(vehicle.adas_equipped),
               status: vehicle.status || 'active',
             }))
           }
@@ -175,8 +182,8 @@ export function VehicleForm() {
   }, [canAssignCustomer, originalPolicy, selectedCustomer])
 
   const handleChange = (event) => {
-    const { name } = event.target
-    let { value } = event.target
+    const { name, type, checked } = event.target
+    let value = type === 'checkbox' ? checked : event.target.value
     if (name === 'vin' || name === 'licenseState') value = value.toUpperCase().replace(/\s/g, '')
     setFormData((current) => ({
       ...current,
@@ -196,7 +203,16 @@ export function VehicleForm() {
       errors.year = `Enter a year between 1900 and ${maxYear}.`
     }
     if (!/^[A-Z]{2}$/.test(formData.licenseState || '')) {
-      errors.licenseState = 'Enter the 2-letter state code, e.g. MH or KA.'
+      errors.licenseState = 'Enter the 2-letter state code, e.g. OH or TX.'
+    }
+    if (formData.msrp !== '' && !(Number(formData.msrp) > 0)) {
+      errors.msrp = 'MSRP must be above zero.'
+    }
+    if (formData.garagingZip && !/^\d{5}$/.test(formData.garagingZip)) {
+      errors.garagingZip = 'Enter a 5-digit ZIP code.'
+    }
+    if (formData.declaredAnnualMiles !== '' && !(Number(formData.declaredAnnualMiles) >= 0 && Number(formData.declaredAnnualMiles) <= 100000)) {
+      errors.declaredAnnualMiles = 'Enter annual miles between 0 and 100,000.'
     }
     if (formData.purchaseDate && formData.purchaseDate > today) {
       errors.purchaseDate = 'Purchase date cannot be in the future.'
@@ -231,9 +247,14 @@ export function VehicleForm() {
         registration_expiry: formData.registrationExpiry || null,
         purchase_date: formData.purchaseDate || null,
         purchase_price: formData.purchasePrice || null,
-        engine_cc: formData.engineCc ? Number(formData.engineCc) : null,
-        ex_showroom_price: formData.exShowroomPrice || null,
-        registration_city: formData.registrationCity || '',
+        msrp: formData.msrp || null,
+        segment: formData.segment,
+        body_style: formData.bodyStyle,
+        garaging_zip: formData.garagingZip.trim(),
+        declared_annual_miles: formData.declaredAnnualMiles === '' ? null : Number(formData.declaredAnnualMiles),
+        declared_usage: formData.declaredUsage,
+        lienholder_flag: formData.lienholder,
+        adas_equipped: formData.adas,
         current_mileage: Number(formData.currentMileage) || 0,
         fuel_type: formData.fuelType,
         transmission: formData.transmission,
@@ -312,10 +333,10 @@ export function VehicleForm() {
               hint={isEdit ? 'The VIN cannot be changed after the vehicle is added.' : `17 characters (${formData.vin.length}/17). Letters I, O and Q are not used.`}
             />
             <Input label="License Plate" name="licensePlate" value={formData.licensePlate} onChange={handleChange} required error={fieldErrors.licensePlate} />
-            <Input label="State Code" name="licenseState" value={formData.licenseState} onChange={handleChange} required maxLength={2} placeholder="e.g. MH" hint="2-letter registration state code" error={fieldErrors.licenseState} />
+            <Input label="State Code" name="licenseState" value={formData.licenseState} onChange={handleChange} required maxLength={2} placeholder="e.g. OH" hint="2-letter registration state code" error={fieldErrors.licenseState} />
             <Input label="Color" name="color" value={formData.color} onChange={handleChange} required error={fieldErrors.color} />
             <Select label="Fuel Type" name="fuelType" value={formData.fuelType} onChange={handleChange} error={fieldErrors.fuelType} options={[
-              { value: 'gasoline', label: 'Petrol' }, { value: 'diesel', label: 'Diesel' },
+              { value: 'gasoline', label: 'Gasoline' }, { value: 'diesel', label: 'Diesel' },
               { value: 'hybrid', label: 'Hybrid' }, { value: 'electric', label: 'Electric' }, { value: 'plugin_hybrid', label: 'Plug-in Hybrid' },
             ]} />
             <Select label="Transmission" name="transmission" value={formData.transmission} onChange={handleChange} error={fieldErrors.transmission} options={[
@@ -326,10 +347,25 @@ export function VehicleForm() {
             <Input label="Registration Expiry" name="registrationExpiry" type="date" value={formData.registrationExpiry} onChange={handleChange} error={fieldErrors.registrationExpiry} />
             <Input label="Purchase Date" name="purchaseDate" type="date" max={today} value={formData.purchaseDate} onChange={handleChange} error={fieldErrors.purchaseDate} />
             <Input label="Purchase Price" name="purchasePrice" type="number" min="0" step="0.01" value={formData.purchasePrice} onChange={handleChange} error={fieldErrors.purchasePrice} />
-            <Input label="Ex-showroom Price (INR)" name="exShowroomPrice" type="number" min="0" step="0.01" value={formData.exShowroomPrice} onChange={handleChange} error={fieldErrors.exShowroomPrice} />
-            <Input label="Engine Capacity (cc)" name="engineCc" type="number" min="1" step="1" value={formData.engineCc} onChange={handleChange} error={fieldErrors.engineCc} />
-            <Input label="Registration City" name="registrationCity" maxLength={60} value={formData.registrationCity} onChange={handleChange} error={fieldErrors.registrationCity} />
             <Select label="Status" name="status" value={formData.status} onChange={handleChange} options={[{ value: 'active', label: 'Active' }]} error={fieldErrors.status} />
+          </div>
+          <div className="card-header border-t border-gray-100"><h2 className="card-title">Rating details</h2></div>
+          <div className="card-content grid grid-cols-1 gap-4 md:grid-cols-2">
+            <p className="text-sm text-gray-600 md:col-span-2">Used to price a quote. Without the MSRP and garaging ZIP, a quote cannot be calculated.</p>
+            <Input label="MSRP (price when new, $)" name="msrp" type="number" min="1" step="1" value={formData.msrp} onChange={handleChange} error={fieldErrors.msrp} />
+            <Select label="Vehicle type" name="segment" value={formData.segment} onChange={handleChange} options={VEHICLE_SEGMENTS} placeholder="Select a type" allowEmpty error={fieldErrors.segment} />
+            <Input label="Body style" name="bodyStyle" maxLength={30} placeholder="e.g. Sedan, SUV, Pickup" value={formData.bodyStyle} onChange={handleChange} error={fieldErrors.bodyStyle} />
+            <Input label="Garaging ZIP code" name="garagingZip" inputMode="numeric" maxLength={5} placeholder="e.g. 43215" hint="Where the vehicle is kept overnight" value={formData.garagingZip} onChange={handleChange} error={fieldErrors.garagingZip} />
+            <Input label="Miles driven per year" name="declaredAnnualMiles" type="number" min="0" max="100000" step="500" value={formData.declaredAnnualMiles} onChange={handleChange} error={fieldErrors.declaredAnnualMiles} />
+            <Select label="Main use" name="declaredUsage" value={formData.declaredUsage} onChange={handleChange} options={VEHICLE_USAGES} error={fieldErrors.declaredUsage} />
+            <label className="flex items-center gap-2.5 text-sm text-gray-800">
+              <input type="checkbox" name="lienholder" checked={formData.lienholder} onChange={handleChange} className="h-4 w-4 rounded text-primary" />
+              Financed or leased (has a lienholder)
+            </label>
+            <label className="flex items-center gap-2.5 text-sm text-gray-800">
+              <input type="checkbox" name="adas" checked={formData.adas} onChange={handleChange} className="h-4 w-4 rounded text-primary" />
+              Has driver-assistance cameras or radar (ADAS)
+            </label>
           </div>
           {showExpiredWarning && (
             <div className="mx-6 mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">

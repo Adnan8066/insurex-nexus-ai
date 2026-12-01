@@ -42,9 +42,9 @@ const coverItems = [
 ]
 
 const policyFilters = [
-  { value: 'comprehensive', label: 'Comprehensive' },
-  { value: 'third-party', label: 'Third party' },
-  { value: 'own-damage', label: 'Own damage' },
+  { value: 'comprehensive', label: 'Full coverage' },
+  { value: 'third-party', label: 'Liability only' },
+  { value: 'own-damage', label: 'Liability + collision' },
 ]
 
 export function LandingPage() {
@@ -126,7 +126,7 @@ export function LandingPage() {
                 <BadgeCheck className="h-4 w-4" /> Your vehicle cover, claims, and updates in one place
               </div>
               <h1 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">
-                A clearer way to manage <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">motor insurance.</span>
+                A clearer way to manage <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">auto insurance.</span>
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300 sm:text-xl">
                 Keep your vehicle and policy details organized, submit claims, and follow progress with a straightforward online experience.
@@ -212,7 +212,7 @@ export function LandingPage() {
         <section id="coverage" className="bg-slate-50 py-16 dark:bg-slate-900 sm:py-20">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
             <div>
-              <p className="text-sm font-bold uppercase tracking-[0.16em] text-blue-700">Motor cover and claims</p>
+              <p className="text-sm font-bold uppercase tracking-[0.16em] text-blue-700">Auto cover and claims</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-4xl">The details you need, all together</h2>
               <p className="mt-5 leading-7 text-slate-600 dark:text-slate-300">Your available cover depends on the policy assigned to your vehicle. Use your account to review policy information and contact the team if you need help understanding your cover.</p>
               <button type="button" onClick={openCallback} className="mt-7 inline-flex items-center gap-2 font-bold text-blue-800 hover:text-blue-950 dark:text-blue-300 dark:hover:text-blue-200">Talk to an agent <ArrowRight className="h-4 w-4" /></button>
@@ -245,7 +245,7 @@ export function LandingPage() {
       <footer className="border-t border-slate-200 bg-white dark:border-slate-800 dark:!bg-slate-950">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 text-sm text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between">
           <Link to="/" className="font-bold text-slate-800 dark:text-slate-100">InsureX <span className="text-blue-700 dark:text-blue-400">Nexus AI</span></Link>
-          <p className="dark:text-slate-400">Manage your motor policy and claims in one secure workspace.</p>
+          <p className="dark:text-slate-400">Manage your auto policy and claims in one secure workspace.</p>
           <div className="flex items-center gap-5 font-medium"><Link to="/login" className="inline-flex items-center leading-none hover:text-blue-700">Login</Link><button type="button" onClick={openCallback} className="inline-flex items-center font-[inherit] text-[length:inherit] leading-none hover:text-blue-700">Request a callback</button></div>
         </div>
       </footer>
@@ -281,7 +281,7 @@ export function LandingPage() {
                   </label>
                   <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-slate-600 dark:text-slate-300">
                     <input type="checkbox" required checked={form.consent} onChange={(event) => setForm({ ...form, consent: event.target.checked })} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600" />
-                    <span>I agree that an InsureX agent may contact me about motor insurance.</span>
+                    <span>I agree that an InsureX agent may contact me about auto insurance.</span>
                   </label>
                   {submitError && <Alert>{submitError}</Alert>}
                   <button type="submit" disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 font-bold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70">
@@ -299,7 +299,7 @@ export function LandingPage() {
         <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPoliciesOpen(false) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="policy-catalog-title" className="relative my-auto max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-[1.75rem] bg-slate-50 p-5 shadow-2xl dark:bg-slate-900 sm:p-8">
             <button type="button" onClick={() => setPoliciesOpen(false)} aria-label="Close policy options" className="absolute right-4 top-4 rounded-full bg-white p-2 text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-900"><X className="h-6 w-6" /></button>
-            <p className="text-sm font-bold uppercase tracking-[0.14em] text-blue-700">Motor insurance</p>
+            <p className="text-sm font-bold uppercase tracking-[0.14em] text-blue-700">Auto insurance</p>
             <h2 id="policy-catalog-title" className="mt-2 pr-12 text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">Explore policy options</h2>
             <p className="mt-2 max-w-3xl leading-6 text-slate-600 dark:text-slate-300">Compare the cover types and add-ons in our current demo catalog. An agent can help confirm availability and explain which option fits your vehicle.</p>
             <div className="mt-6">
