@@ -24,6 +24,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from lightgbm import LGBMClassifier
 
+from ml_service import TOTAL_LOSS_CATEGORICAL, TOTAL_LOSS_FEATURES, TOTAL_LOSS_NUMERIC
+
 
 INSURANCE_FEATURES = [
     "age", "policy_deductable", "policy_annual_premium", "incident_type",
@@ -315,11 +317,21 @@ def feature_baselines(X, numeric):
     return baselines
 
 
-def cross_validated_metrics(template, X, y):
+def _thresholded_scorer(metric, threshold):
+    """Score a fitted classifier at the model's own decision threshold, not predict()'s fixed 0.5."""
+    def scorer(estimator, X, y):
+        probabilities = estimator.predict_proba(X)[:, list(estimator.classes_).index(1)]
+        return metric(y, (probabilities >= threshold).astype(int), zero_division=0)
+    return scorer
+
+
+def cross_validated_metrics(template, X, y, threshold=0.5):
     """Mean and spread over stratified folds; one 200-row holdout is too noisy to trust alone."""
     scores = cross_validate(
         template(), X, y, cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=42),
-        scoring={"roc_auc": "roc_auc", "pr_auc": "average_precision", "recall": "recall", "precision": "precision"},
+        scoring={"roc_auc": "roc_auc", "pr_auc": "average_precision",
+                 "recall": _thresholded_scorer(recall_score, threshold),
+                 "precision": _thresholded_scorer(precision_score, threshold)},
     )
     return {
         "folds": CV_FOLDS,
@@ -331,13 +343,20 @@ def cross_validated_metrics(template, X, y):
     }
 
 
-def evaluate_classifier(template, X, y, name, minimum_precision=None):
+def evaluate_classifier(template, X, y, name, minimum_precision=None, threshold_objective=None):
+    """Hold out a test split; optionally pick the decision threshold on a separate calibration split.
+
+    minimum_precision: highest recall among thresholds reaching that precision.
+    threshold_objective="f1": threshold with the best F1. Used when the positive class is a
+    minority, so calibrated probabilities rarely reach 0.5 and a fixed 0.5 flags nothing.
+    """
     X_development, X_test, y_development, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42, stratify=y,
     )
     threshold = 0.5
     calibration_rows = 0
-    if minimum_precision is not None:
+    threshold_source = "fixed 0.5"
+    if minimum_precision is not None or threshold_objective is not None:
         X_train, X_calibration, y_train, y_calibration = train_test_split(
             X_development, y_development, test_size=0.25, random_state=43,
             stratify=y_development,
@@ -346,12 +365,20 @@ def evaluate_classifier(template, X, y, name, minimum_precision=None):
         model.fit(X_train, y_train)
         calibration_probabilities = model.predict_proba(X_calibration)[:, list(model.classes_).index(1)]
         precision_values, recall_values, thresholds = precision_recall_curve(y_calibration, calibration_probabilities)
-        eligible = np.flatnonzero(precision_values[:-1] >= minimum_precision)
-        if not len(eligible):
-            raise CommandError(
-                f"Could not reach {minimum_precision:.0%} precision for {name} on the calibration split."
-            )
-        best = eligible[np.argmax(recall_values[eligible])]
+        if threshold_objective == "f1":
+            precision_values, recall_values = precision_values[:-1], recall_values[:-1]
+            f1_values = np.divide(2 * precision_values * recall_values, precision_values + recall_values,
+                                  out=np.zeros_like(precision_values), where=(precision_values + recall_values) > 0)
+            best = int(np.argmax(f1_values))
+            threshold_source = "best F1 on the calibration split"
+        else:
+            eligible = np.flatnonzero(precision_values[:-1] >= minimum_precision)
+            if not len(eligible):
+                raise CommandError(
+                    f"Could not reach {minimum_precision:.0%} precision for {name} on the calibration split."
+                )
+            best = eligible[np.argmax(recall_values[eligible])]
+            threshold_source = f"highest recall at {minimum_precision:.0%} precision on the calibration split"
         threshold = float(thresholds[best])
         calibration_rows = int(len(y_calibration))
     else:
@@ -371,10 +398,11 @@ def evaluate_classifier(template, X, y, name, minimum_precision=None):
         "pr_auc": round(float(average_precision_score(y_test, probabilities)), 4),
         "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
         "decision_threshold": round(threshold, 6),
+        "threshold_source": threshold_source,
         "holdout_rows": int(len(y_test)),
         "calibration_rows": calibration_rows,
         "class_counts": {str(k): int(v) for k, v in y.value_counts().sort_index().items()},
-        "cross_validation": cross_validated_metrics(template, X, y),
+        "cross_validation": cross_validated_metrics(template, X, y, threshold),
     }
     fitted = template()
     fitted.fit(X, y)
@@ -399,6 +427,44 @@ def evaluate_regressor(template, X, y, name):
     return fitted, {"model": name, **metrics}
 
 
+def _read_table(directory, name):
+    parquet = directory / f"{name}.parquet"
+    return pd.read_parquet(parquet) if parquet.is_file() else pd.read_csv(directory / f"{name}.csv")
+
+
+def lumora_total_loss_data(directory):
+    """Lumora claims with damage to the insured vehicle, as total-loss model input and label.
+
+    Lumora's total_loss_flag is the adjuster's outcome (repair cost at least 75% of ACV, or an
+    unrecovered theft). Inputs are facts known at first notice that the app also records.
+    """
+    from ml_service import LUMORA_INCIDENT_TYPES, TOTAL_LOSS_FEATURES, total_loss_features
+
+    claims = _read_table(directory, "claims")
+    features = _read_table(directory, "claim_features")
+    vehicles = _read_table(directory, "vehicles").set_index("vehicle_id")
+    damaged = set(features.loc[features["coverage"].isin(["COLL", "COMP", "UMPD"]), "claim_id"])
+    injured = set(features.loc[features["coverage"].isin(["BI", "PIP", "MEDPAY", "UMBI"]), "claim_id"])
+    claims = claims[claims["claim_id"].isin(damaged) & claims["vehicle_id"].isin(vehicles.index)]
+    claims = claims[claims["loss_cause"].isin(LUMORA_INCIDENT_TYPES)]
+    vehicle = vehicles.loc[claims["vehicle_id"]]
+    loss_dates = pd.to_datetime(claims["loss_datetime"]).dt.date
+    rows = [
+        total_loss_features(
+            incident_type=LUMORA_INCIDENT_TYPES[cause], vehicles_involved=int(involved),
+            model_year=int(year), loss_date=loss_date, msrp=None if pd.isna(msrp) else msrp,
+            segment=segment, injuries=claim_id in injured, police_report=str(police).lower() == "true",
+        )
+        for claim_id, cause, involved, police, loss_date, year, msrp, segment in zip(
+            claims["claim_id"], claims["loss_cause"], claims["vehicles_involved"], claims["police_report_flag"],
+            loss_dates, vehicle["model_year"], vehicle["msrp"], vehicle["segment"],
+        )
+    ]
+    X = pd.DataFrame(rows, columns=TOTAL_LOSS_FEATURES)
+    y = claims["total_loss_flag"].astype(str).str.lower().eq("true").astype(int).reset_index(drop=True)
+    return X, y
+
+
 class Command(BaseCommand):
     help = "Train app models on the bundled US-dollar insurance and Fraud Oracle datasets."
 
@@ -411,6 +477,11 @@ class Command(BaseCommand):
         parser.add_argument("--insurance-file", type=Path, default=data_dir / "insurance_claims.csv")
         parser.add_argument("--fraud-file", type=Path, default=data_dir / "fraud_oracle.csv")
         parser.add_argument("--models-dir", type=Path, default=backend_dir / "ml" / "models")
+        # Lumora data (gitignored; regenerate with the generator in data/us). The full set is
+        # used when present, otherwise the 50k sample that the build regenerates.
+        lumora_full = backend_dir / "data" / "us" / "lumora_full"
+        parser.add_argument("--lumora-dir", type=Path,
+                            default=lumora_full if lumora_full.is_dir() else backend_dir / "data" / "us" / "sample")
 
     def handle(self, *args, **options):
         insurance_path = options["insurance_file"]
@@ -446,23 +517,18 @@ class Command(BaseCommand):
             insurance_X.loc[cost_valid], cost_y.loc[cost_valid], "repair_cost",
         )
 
-        if "total_loss_outcome" in insurance.columns:
-            # The surveyor's decision is its own column, so the severity the customer reported
-            # is an honest input rather than a copy of the label.
-            total_loss_y = insurance["total_loss_outcome"].astype(str).str.strip().str.upper().eq("Y").astype(int)
-            total_loss_features = list(INSURANCE_FEATURES)
-            total_loss_categorical = list(INSURANCE_CATEGORICAL)
-            total_loss_target = "total_loss_outcome equals Y (surveyor outcome; reported incident_severity is a feature)"
-        else:
-            total_loss_y = insurance["incident_severity"].astype(str).str.strip().str.lower().eq("total loss").astype(int)
-            total_loss_features = [name for name in INSURANCE_FEATURES if name != "incident_severity"]
-            total_loss_categorical = [name for name in INSURANCE_CATEGORICAL if name != "incident_severity"]
-            total_loss_target = "incident_severity equals Total Loss (proxy; see data audit)"
+        # insurance_claims.csv has no total-loss outcome (only the reported severity), so the
+        # total-loss model learns from Lumora's adjuster outcomes instead.
+        lumora_dir = options["lumora_dir"]
+        if not (lumora_dir / "claims.parquet").is_file() and not (lumora_dir / "claims.csv").is_file():
+            raise CommandError(f"Lumora data not found in {lumora_dir}. Generate it with the motorsynth "
+                               "generator in data/us, or pass --lumora-dir.")
+        total_loss_X, total_loss_y = lumora_total_loss_data(lumora_dir)
         if total_loss_y.nunique() != 2:
-            raise CommandError("The insurance data does not contain both total-loss classes.")
+            raise CommandError("The Lumora data does not contain both total-loss classes.")
         total_loss_model, total_loss_metrics = evaluate_classifier(
-            lambda: calibrated(classifier(INSURANCE_NUMERIC, total_loss_categorical)),
-            insurance_X.reindex(columns=total_loss_features), total_loss_y, "total_loss",
+            lambda: calibrated(classifier(TOTAL_LOSS_NUMERIC, TOTAL_LOSS_CATEGORICAL)),
+            total_loss_X, total_loss_y, "total_loss", threshold_objective="f1",
         )
 
         oracle_X = oracle[ORACLE_FEATURES].copy()
@@ -486,10 +552,12 @@ class Command(BaseCommand):
             "datasets": {
                 "insurance_claims": {"file": insurance_path.name, "rows": len(insurance)},
                 "fraud_oracle": {"file": oracle_path.name, "rows": len(oracle)},
+                "lumora": {"directory": lumora_dir.name, "rows": len(total_loss_y)},
             },
             "targets": {
                 "repair_cost": "vehicle_claim",
-                "total_loss": total_loss_target,
+                "total_loss": "Lumora total_loss_flag on claims with damage to the insured vehicle "
+                              "(repair cost >= 75% of ACV, or unrecovered theft)",
                 "insurance_fraud": "fraud_reported equals Y",
                 "fraud_oracle_fraud": "FraudFound_P equals 1",
             },
@@ -497,7 +565,7 @@ class Command(BaseCommand):
             "feature_sets": {
                 "fraud_risk": INSURANCE_FRAUD_FEATURES,
                 "repair_cost": INSURANCE_FEATURES,
-                "total_loss": total_loss_features,
+                "total_loss": TOTAL_LOSS_FEATURES,
                 "fraud_oracle_fraud": ORACLE_FEATURES,
             },
             "feature_baselines": {
@@ -506,6 +574,7 @@ class Command(BaseCommand):
             },
             "decision_thresholds": {
                 "insurance_fraud": fraud_metrics["decision_threshold"],
+                "total_loss": total_loss_metrics["decision_threshold"],
                 "fraud_oracle_fraud": oracle_metrics["threshold"],
             },
             "metrics": [fraud_metrics, cost_metrics, total_loss_metrics, oracle_metrics],

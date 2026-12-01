@@ -149,6 +149,8 @@ export function AIAssessment() {
   const fraudRiskScore = Number(assessment?.fraud_risk_score) || 0
   const fraudRisk = RISK_BADGE[fraudRiskLevel(fraudRiskScore)]
   const totalLossProbability = Number(assessment?.total_loss_probability) || 0
+  // Cut-off chosen when the model was trained (older API responses fall back to 50%).
+  const totalLossThreshold = Number(assessment?.total_loss_threshold) || 50
   const claimAmount = Number(claim?.claim_amount) || 0
   const costBreakdown = assessment?.cost_breakdown || {}
   const parts = Number(costBreakdown.parts || costBreakdown.parts_total || 0)
@@ -306,7 +308,7 @@ export function AIAssessment() {
                     {Math.round(totalLossProbability)}%
                   </span>
                   <span className="text-xs text-gray-500">
-                    {totalLossProbability > 50 ? 'Constructive Loss' : 'Repairable'}
+                    {totalLossProbability >= totalLossThreshold ? 'Likely total loss' : 'Repairable'}
                   </span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2 mt-3 overflow-hidden">

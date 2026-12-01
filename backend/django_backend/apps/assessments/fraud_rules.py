@@ -69,7 +69,9 @@ def red_flags(claim):
         days = (policy.end_date - incident).days
         flags.append(_flag('policy_ending', f'Incident {days} days before the policy ends'))
 
-    reported = claim.submitted_at.date() if claim.submitted_at else None
+    # When the loss was reported (FNOL); falls back to when the claim row was created.
+    reported_at = claim.reported_at or claim.submitted_at
+    reported = reported_at.date() if reported_at else None
     if reported and (reported - incident).days > LATE_REPORT_DAYS:
         flags.append(_flag('late_report', f'Reported {(reported - incident).days} days after the incident'))
 

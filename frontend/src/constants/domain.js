@@ -37,6 +37,56 @@ export const INCIDENT_SEVERITIES = [
   { value: 'total_loss', label: 'Total loss', hint: 'The car is likely beyond repair' },
 ]
 
+// US first notice of loss (apps/claims/fnol.py)
+export const US_STATES = [
+  ['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'],
+  ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'],
+  ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'],
+  ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'],
+  ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'],
+  ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'],
+  ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'],
+  ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'],
+  ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'],
+  ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'],
+].map(([value, label]) => ({ value, label }))
+
+export const LOSS_LOCATION_TYPES = [
+  { value: 'HIGHWAY', label: 'Highway or interstate' },
+  { value: 'FREEWAY_ON_RAMP', label: 'Freeway on- or off-ramp' },
+  { value: 'ARTERIAL_ROAD', label: 'Main road' },
+  { value: 'RESIDENTIAL_STREET', label: 'Residential street' },
+  { value: 'RURAL_ROAD', label: 'Rural road' },
+  { value: 'INTERSECTION', label: 'Intersection' },
+  { value: 'PARKING_LOT', label: 'Parking lot or garage' },
+  { value: 'RESIDENCE', label: 'At home (driveway or garage)' },
+  { value: 'WORKPLACE', label: 'At work' },
+  { value: 'AIRPORT_PICKUP_ZONE', label: 'Airport pick-up area' },
+  { value: 'ENTERTAINMENT_VENUE', label: 'Stadium, mall or venue' },
+]
+
+export const FAULT_OPTIONS = [
+  { value: 'AT_FAULT', label: 'Our driver caused it' },
+  { value: 'NOT_AT_FAULT', label: 'The other driver caused it' },
+  { value: 'NO_FAULT_EVENT', label: 'No one (weather, animal, theft, parked)' },
+]
+
+export const REPORTED_BY_OPTIONS = [
+  { value: 'INSURED', label: 'Policyholder' },
+  { value: 'AGENT', label: 'Agent' },
+  { value: 'THIRD_PARTY', label: 'Other driver or their insurer' },
+  { value: 'ATTORNEY', label: 'Attorney' },
+  { value: 'VENDOR', label: 'Repair shop, tow or glass vendor' },
+  { value: 'OTHER', label: 'Someone else' },
+]
+
+export const REPORT_CHANNELS = [
+  { value: 'PHONE', label: 'Phone' },
+  { value: 'AGENT', label: 'Through an agent' },
+  { value: 'WEB', label: 'Website' },
+  { value: 'APP', label: 'Mobile app' },
+]
+
 // apps/claims/models.py ClaimPriority
 export const CLAIM_PRIORITIES = [
   { value: 'low', label: 'Low' },

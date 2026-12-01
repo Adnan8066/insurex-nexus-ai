@@ -105,7 +105,40 @@ class Claim(models.Model):
     ])
     fraud_outcome_date = models.DateField(_('fraud outcome date'), blank=True, null=True)
     fraud_outcome_note = models.TextField(_('fraud outcome note'), blank=True, max_length=500)
-    
+
+    # First notice of loss details (US claims; docs/US_MIGRATION_PLAN.md Phase 2). The fraud and
+    # total-loss models read these, so app claims and imported Lumora claims carry the same facts.
+    reported_at = models.DateTimeField(_('reported at'), blank=True, null=True)
+    reported_by = models.CharField(_('reported by'), max_length=12, blank=True, choices=[
+        ('INSURED', _('Insured')), ('AGENT', _('Agent')), ('THIRD_PARTY', _('Third party')),
+        ('ATTORNEY', _('Attorney')), ('VENDOR', _('Vendor')), ('OTHER', _('Other')),
+    ])
+    report_channel = models.CharField(_('report channel'), max_length=10, blank=True, choices=[
+        ('PHONE', _('Phone')), ('APP', _('App')), ('WEB', _('Web')), ('AGENT', _('Agent')),
+    ])
+    loss_cause = models.CharField(_('loss cause'), max_length=20, blank=True)
+    loss_state = models.CharField(_('loss state'), max_length=2, blank=True)
+    loss_city = models.CharField(_('loss city'), max_length=60, blank=True)
+    loss_zip = models.CharField(_('loss ZIP code'), max_length=5, blank=True)
+    loss_location_type = models.CharField(_('loss location type'), max_length=30, blank=True)
+    fault_indicator = models.CharField(_('fault'), max_length=20, blank=True, choices=[
+        ('AT_FAULT', _('At fault')), ('NOT_AT_FAULT', _('Not at fault')), ('NO_FAULT_EVENT', _('No-fault event')),
+    ])
+    occupants_in_vehicle = models.PositiveSmallIntegerField(_('occupants in vehicle'), blank=True, null=True)
+    operator_listed = models.BooleanField(_('operator listed on policy'), blank=True, null=True)
+    operator_age = models.PositiveSmallIntegerField(_('operator age'), blank=True, null=True)
+    odometer_at_loss = models.PositiveIntegerField(_('odometer at loss'), blank=True, null=True)
+    catastrophe_code = models.CharField(_('catastrophe code'), max_length=20, blank=True)
+    attorney_represented = models.BooleanField(_('attorney represented'), default=False)
+    # Financial totals across the claim's coverage features.
+    paid_total = models.DecimalField(_('paid total'), max_digits=12, decimal_places=2, default=0)
+    reserve_total = models.DecimalField(_('reserve total'), max_digits=12, decimal_places=2, default=0)
+    recovery_total = models.DecimalField(_('recovery total'), max_digits=12, decimal_places=2, default=0)
+    # Outcome label for the total-loss model; empty until the claim is settled.
+    total_loss_outcome = models.BooleanField(_('settled as total loss'), blank=True, null=True)
+    # Identifier in the source system (e.g. a Lumora claim_id), so imports can be re-run safely.
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
+
     class Meta:
         db_table = 'claims'
         verbose_name = _('claim')
@@ -124,6 +157,47 @@ class Claim(models.Model):
     
     def __str__(self):
         return f"{self.claim_number} - {self.customer.get_full_name() or self.customer.email}"
+
+
+class ClaimFeature(models.Model):
+    """One coverage on a claim for one claimant (US claims: reserves and payments live here)."""
+
+    COVERAGES = [
+        ('BI', _('Bodily injury liability')), ('PD', _('Property damage liability')),
+        ('COLL', _('Collision')), ('COMP', _('Comprehensive')), ('PIP', _('Personal injury protection')),
+        ('MEDPAY', _('Medical payments')), ('UMBI', _('Uninsured motorist BI')),
+        ('UMPD', _('Uninsured motorist PD')), ('RENTAL', _('Rental reimbursement')),
+    ]
+    INJURY_COVERAGES = {'BI', 'PIP', 'MEDPAY', 'UMBI'}
+
+    claim = models.ForeignKey(Claim, on_delete=models.CASCADE, related_name='features')
+    coverage = models.CharField(_('coverage'), max_length=8, choices=COVERAGES)
+    loss_subtype = models.CharField(_('loss subtype'), max_length=30, blank=True)
+    claimant_ref = models.CharField(_('claimant'), max_length=40, blank=True)
+    claimant_role = models.CharField(_('claimant role'), max_length=30, blank=True)
+    injury_type = models.CharField(_('injury type'), max_length=40, blank=True)
+    attorney_ref = models.CharField(_('attorney'), max_length=40, blank=True)
+    attorney_retained_date = models.DateField(_('attorney retained'), blank=True, null=True)
+    acv = models.DecimalField(_('actual cash value'), max_digits=12, decimal_places=2, blank=True, null=True)
+    loss_amount = models.DecimalField(_('loss amount'), max_digits=12, decimal_places=2, default=0)
+    deductible_applied = models.DecimalField(_('deductible applied'), max_digits=10, decimal_places=2, default=0)
+    limit_applied = models.DecimalField(_('limit applied'), max_digits=12, decimal_places=2, blank=True, null=True)
+    tow_storage_amount = models.DecimalField(_('tow and storage'), max_digits=10, decimal_places=2, default=0)
+    rental_days = models.PositiveSmallIntegerField(_('rental days'), blank=True, null=True)
+    paid_amount = models.DecimalField(_('paid'), max_digits=12, decimal_places=2, default=0)
+    reserve_amount = models.DecimalField(_('reserve'), max_digits=12, decimal_places=2, default=0)
+    total_loss = models.BooleanField(_('total loss'), default=False)
+    status = models.CharField(_('status'), max_length=20, blank=True)
+    open_date = models.DateField(_('opened'), blank=True, null=True)
+    close_date = models.DateField(_('closed'), blank=True, null=True)
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
+
+    class Meta:
+        db_table = 'claim_features'
+        ordering = ['claim', 'pk']
+
+    def __str__(self):
+        return f"{self.claim.claim_number} - {self.coverage}"
 
 
 class ClaimAssignmentConfig(models.Model):

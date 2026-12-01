@@ -19,6 +19,8 @@ from ml_service import (
     detect_fraud_ml,
     predict_repair_cost_ml,
     predict_total_loss_ml,
+    total_loss_features,
+    total_loss_threshold,
     MLModelUnavailable,
     CURRENCY_PER_DATASET_UNIT,
 )
@@ -115,7 +117,7 @@ def run_claim_assessment(claim):
 
     if fraud_score['score'] > FRAUD_HIGH_THRESHOLD:
         assessment.claim_priority = 'critical'
-    elif fraud_score['score'] > 40 or total_loss_prob['probability'] > 50:
+    elif fraud_score['score'] > 40 or total_loss_prob['probability'] >= total_loss_threshold():
         assessment.claim_priority = 'high'
     elif fraud_score['score'] > 20 or total_loss_prob['probability'] > 25:
         assessment.claim_priority = 'medium'
@@ -179,9 +181,14 @@ def _sync_fraud_alert(claim, assessment):
 
 
 def predict_repair_cost_internal(claim):
-    """App claims get the calibrated Indian estimate (repair_estimate.py); the repair-cost model
+    """App claims use the US repair-cost model trained on Lumora when it is installed. Without
+    it they get the calibrated Indian estimate (repair_estimate.py); the dataset repair-cost model
     is used for rows imported from a dataset, and for app vehicles with no purchase price."""
     if not (claim.ai_assessment or {}).get('source_data'):
+        from ml_service import lumora_repair_cost_available, predict_repair_cost_lumora
+        if lumora_repair_cost_available():
+            from .repair_input import repair_features_for_claim
+            return predict_repair_cost_lumora(repair_features_for_claim(claim))
         from .repair_estimate import RepairEstimateUnavailable, estimate_repair_cost
         try:
             return estimate_repair_cost(claim)
@@ -213,9 +220,15 @@ def detect_fraud_internal(claim):
 
 
 def _model_fraud_result(claim):
-    """App claims use the model trained on this app's investigated Indian claims and their
-    photos once it exists; imported dataset rows and untrained setups use the dataset models."""
+    """App claims use the US fraud model trained on Lumora, which reads the same inputs in
+    training and here (common/fraud_features.py). Without it, they fall back to the model trained
+    on this app's investigated Indian claims, then the dataset models. Rows seeded from the old
+    CSV datasets keep the dataset models that match their columns."""
     if not (claim.ai_assessment or {}).get('source_data'):
+        from ml_service import lumora_fraud_available, score_lumora_fraud
+        if lumora_fraud_available():
+            from .fraud_input import fraud_features_for_claim
+            return dict(score_lumora_fraud(fraud_features_for_claim(claim)))
         from . import vehicle_fraud
         result = vehicle_fraud.score_claim(claim)
         if result is not None:
@@ -299,13 +312,23 @@ def claim_model_input(claim):
         'auto_model': vehicle.model,
         'auto_year': vehicle.year,
         'total_claim_amount': float(claim.claim_amount or 0) / rate,
+        'total_loss_input': total_loss_features(
+            incident_type=claim.incident_type,
+            vehicles_involved=claim.number_of_vehicles,
+            model_year=vehicle.year,
+            loss_date=claim.incident_date,
+            msrp=vehicle.msrp,
+            segment=vehicle.segment,
+            injuries=claim.injuries,
+            police_report=claim.police_report,
+        ),
     }
 
 
 def generate_recommendation(assessment):
     if assessment.fraud_risk_score and assessment.fraud_risk_score > FRAUD_HIGH_THRESHOLD:
         return "High fraud risk detected. Recommend SIU investigation before claim approval."
-    elif assessment.total_loss_probability and assessment.total_loss_probability > 50:
+    elif assessment.total_loss_probability and assessment.total_loss_probability >= total_loss_threshold():
         return "High probability of total loss. Refer the claim for adjuster review."
     else:
         return "Standard processing recommended. Proceed with repair assessment."

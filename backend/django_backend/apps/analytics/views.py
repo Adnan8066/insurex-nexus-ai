@@ -135,7 +135,6 @@ TIMEFRAME_LABELS = {
     'ytd': 'Year to date',
     'year': 'Last year',
 }
-TOTAL_LOSS_THRESHOLD = 50
 
 
 def resolve_timeframe(timeframe, today=None):
@@ -245,7 +244,9 @@ def _build_dashboard_summary(request):
     status_counts = dict(claims_qs.values('status').annotate(count=Count('id')).values_list('status', 'count'))
     total_claims = claims_qs.count()
     amounts = claims_qs.aggregate(total=Sum('claim_amount'), avg=Avg('claim_amount'))
-    total_loss_cases = claims_qs.filter(total_loss_probability__gte=TOTAL_LOSS_THRESHOLD).count()
+    from ml_service import total_loss_threshold
+    loss_threshold = total_loss_threshold()
+    total_loss_cases = claims_qs.filter(total_loss_probability__gte=loss_threshold).count()
     bands = _fraud_band_counts(claims_qs)
 
     summary = {
@@ -264,7 +265,7 @@ def _build_dashboard_summary(request):
             'avg_claim_amount': amounts['avg'] or 0,
             'total_loss_cases': total_loss_cases,
             'repairable_cases': total_claims - total_loss_cases,
-            'total_loss_threshold': TOTAL_LOSS_THRESHOLD,
+            'total_loss_threshold': loss_threshold,
         },
         'policies': {
             'total': new_policies.count(),

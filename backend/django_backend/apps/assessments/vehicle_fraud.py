@@ -202,7 +202,9 @@ def claim_features(claim, other_hashes=None):
     vehicle = claim.vehicle
     policy = claim.policy
     incident = claim.incident_date
-    reported = claim.submitted_at.date() if claim.submitted_at else None
+    # When the loss was reported (FNOL); falls back to when the claim row was created.
+    reported_at = claim.reported_at or claim.submitted_at
+    reported = reported_at.date() if reported_at else None
     row = {
         'vehicle_make': (vehicle.make or '').strip().title() if vehicle else None,
         'fuel_type': vehicle.fuel_type if vehicle else None,

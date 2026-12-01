@@ -22,6 +22,26 @@ class TransmissionType(models.TextChoices):
     CVT = 'cvt', _('CVT')
     SEMI_AUTOMATIC = 'semi_automatic', _('Semi-Automatic')
 
+class VehicleSegment(models.TextChoices):
+    SEDAN_SMALL = 'sedan_small', _('Small sedan')
+    SEDAN_MID = 'sedan_mid', _('Mid-size sedan')
+    SUV_SMALL = 'suv_small', _('Small SUV')
+    SUV_MID = 'suv_mid', _('Mid-size SUV')
+    SUV_LARGE = 'suv_large', _('Large SUV')
+    PICKUP = 'pickup', _('Pickup')
+    MINIVAN = 'minivan', _('Minivan')
+    WAGON = 'wagon', _('Wagon')
+    LUXURY = 'luxury', _('Luxury car')
+    LUXURY_SUV = 'luxury_suv', _('Luxury SUV')
+    SPORTS = 'sports', _('Sports car')
+    EV = 'ev', _('Electric vehicle')
+
+class VehicleUsage(models.TextChoices):
+    COMMUTE = 'commute', _('Commute')
+    PLEASURE = 'pleasure', _('Pleasure')
+    BUSINESS = 'business', _('Business')
+    RIDESHARE = 'rideshare', _('Rideshare')
+
 class Vehicle(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -54,6 +74,17 @@ class Vehicle(models.Model):
     ex_showroom_price = models.DecimalField(_('ex-showroom price'), max_digits=12, decimal_places=2, blank=True, null=True)
     registration_city = models.CharField(_('registration city'), max_length=60, blank=True)
     body_style = models.CharField(_('body style'), max_length=30, blank=True)
+    # US rating details (docs/US_POLICY_SPEC.md §6).
+    msrp = models.DecimalField(_('MSRP'), max_digits=10, decimal_places=2, blank=True, null=True)
+    segment = models.CharField(_('segment'), max_length=20, choices=VehicleSegment.choices, blank=True)
+    garaging_zip = models.CharField(_('garaging ZIP code'), max_length=5, blank=True)
+    declared_annual_miles = models.PositiveIntegerField(_('declared annual miles'), blank=True, null=True)
+    declared_usage = models.CharField(_('declared usage'), max_length=12, choices=VehicleUsage.choices,
+                                      default=VehicleUsage.COMMUTE)
+    lienholder_flag = models.BooleanField(_('financed or leased (has a lienholder)'), default=False)
+    adas_equipped = models.BooleanField(_('has driver-assistance sensors (ADAS)'), default=False)
+    # Identifier in the source system (e.g. a Lumora vehicle_id), so imports can be re-run safely.
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
     image = models.ImageField(_('vehicle image'), upload_to='vehicle_images/', blank=True, null=True)
     features = models.JSONField(_('features'), default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
