@@ -15,6 +15,13 @@ pipeline {
         timeout(time: 120, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
+
+    // Jenkins runs on a local machine that GitHub webhooks cannot reach, so check GitHub for
+    // new commits every 5 minutes instead and build when there are any. Jenkins picks this up
+    // after the first build that reads this Jenkinsfile.
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
  
 
     stages {
