@@ -1,9 +1,13 @@
-import api from './api'
+import api, { fetchAllPages } from './api'
 
 export const claimService = {
+  // All records unless a specific page is requested, so lists and dashboard counts are complete.
   async getClaims(params = {}) {
-    const response = await api.get('/claims/', { params })
-    return response.data
+    if (params.page) {
+      const response = await api.get('/claims/', { params })
+      return response.data
+    }
+    return fetchAllPages('/claims/', params)
   },
 
   async getClaim(id) {

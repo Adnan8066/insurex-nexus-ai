@@ -8,7 +8,10 @@ class AuditEvent(models.Model):
     entity_type = models.CharField(max_length=40, db_index=True)
     entity_id = models.CharField(max_length=64, db_index=True)
     entity_label = models.CharField(max_length=120, blank=True)
-    action = models.CharField(max_length=12, choices=[('created', 'Created'), ('updated', 'Updated')])
+    action = models.CharField(max_length=12, choices=[
+        ('created', 'Created'), ('updated', 'Updated'), ('deleted', 'Deleted'),
+        ('login', 'Signed in'), ('login_failed', 'Failed sign-in'), ('logout', 'Signed out'),
+    ])
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

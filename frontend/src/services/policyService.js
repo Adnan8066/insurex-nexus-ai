@@ -1,9 +1,13 @@
-import api from './api'
+import api, { fetchAllPages } from './api'
 
 export const policyService = {
+  // All records unless a specific page is requested, so lists and dashboard counts are complete.
   async getPolicies(params = {}) {
-    const response = await api.get('/policies/', { params })
-    return response.data
+    if (params.page) {
+      const response = await api.get('/policies/', { params })
+      return response.data
+    }
+    return fetchAllPages('/policies/', params)
   },
 
   async getPolicyFormOptions(params = {}) {

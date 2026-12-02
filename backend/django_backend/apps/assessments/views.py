@@ -10,7 +10,7 @@ from .serializers import (
     ClaimAssessmentSerializer, ClaimAssessmentCreateSerializer,
     AgentOutputSerializer, DecisionFlowSerializer, ModelPerformanceSerializer
 )
-from common.permissions import IsStaffMember
+from common.permissions import IsAdmin, IsStaffMember
 
 
 class InvestigatorClaimScopeMixin:
@@ -35,6 +35,13 @@ class ClaimAssessmentViewSet(InvestigatorClaimScopeMixin, viewsets.ModelViewSet)
     ordering_fields = ['created_at', 'assessed_at', 'fraud_risk_score', 'total_loss_probability']
     ordering = ['-created_at']
     
+    def get_permissions(self):
+        # AI outputs drive fraud alerts and investigations: only administrators may create, edit or
+        # delete assessment records directly. Staff review them through the actions below.
+        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+            return [IsAuthenticated(), IsAdmin()]
+        return super().get_permissions()
+
     def get_serializer_class(self):
         if self.action == 'create':
             return ClaimAssessmentCreateSerializer

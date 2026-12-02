@@ -48,7 +48,11 @@ class VehicleImageUploadTests(TestCase):
         self.assertTrue(self.vehicle.image.name.startswith('vehicle_images/'))
         detail = self.client.get(self.url).json()
         self.assertIsNotNone(detail['image_url'])
-        self.assertTrue(detail['image_url'].endswith('.png'))
+        # Served only through a short-lived signed link (common/files.py), never a public /media/ path.
+        self.assertIn('/api/v1/files/', detail['image_url'])
+        served = self.client.get(detail['image_url'])
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(served['Content-Type'], 'image/png')
 
     def test_non_image_file_is_rejected(self):
         upload = SimpleUploadedFile('evil.png', b'<html><script>x</script></html>', content_type='image/png')

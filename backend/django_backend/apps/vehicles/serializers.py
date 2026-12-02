@@ -2,6 +2,7 @@ import re
 
 from django.utils import timezone
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin, protected_file_url
 from common.uploads import IMAGE_EXTENSIONS, validate_upload
 from django.contrib.auth import get_user_model
 from apps.accounts.models import Role
@@ -48,7 +49,7 @@ class VehicleValueValidationMixin:
         return value
 
 
-class VehicleDocumentSerializer(serializers.ModelSerializer):
+class VehicleDocumentSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = VehicleDocument
         fields = ['id', 'document_type', 'file', 'original_name', 'uploaded_at', 'uploaded_by']
@@ -74,8 +75,7 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_image_url(self, obj):
         if not obj.image:
             return None
-        request = self.context.get('request')
-        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+        return protected_file_url(obj.image, self.context.get('request'))
 
     class Meta:
         model = Vehicle

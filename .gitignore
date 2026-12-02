@@ -34,6 +34,8 @@ Thumbs.db
 .env.local
 .env.development
 .env.production
+.env.*
+!.env.example
 
 # Logs
 *.log
@@ -79,6 +81,6 @@ backend/ml/lumora/runs/
 backend/ml/models/data_validation.json
 backend/ml/models/data_drift_report.json
 backend/ml/models/fraud_explainability.json
-backend/ml/models/model_quality_gate.json
-backend/ml/models/mlops_manifest.json
+# The quality-gate result and manifest ship with the models: the app serves only model files whose
+# fingerprints the manifest approves (ml_service.py, ML_REQUIRE_APPROVED_MODELS).
 backend/ml/models/python_environment.txt

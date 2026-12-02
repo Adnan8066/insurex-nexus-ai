@@ -1,4 +1,5 @@
-﻿import json
+import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -28,9 +29,10 @@ def _ppo_gate():
         report = json.loads(model.with_suffix('.evaluation.json').read_text(encoding='utf-8'))
         gate = report.get('evaluation_gate', {})
         metadata = report.get('routing_features', {})
-        report_path = model.with_suffix('.evaluation.json')
         version = str(report.get('model_version') or model.stem)
-        passed = (model.is_file() and report_path.stat().st_mtime >= model.stat().st_mtime
+        # The report must belong to this exact model file (its SHA-256), not merely be newer than it.
+        fingerprint = hashlib.sha256(model.read_bytes()).hexdigest() if model.is_file() else None
+        passed = (fingerprint is not None and report.get('model_sha256') == fingerprint
                   and version == model.stem and bool(gate.get('passed'))
                   and metadata.get('profile_version') == 2 and metadata.get('experience_feature') is True)
         return passed, version

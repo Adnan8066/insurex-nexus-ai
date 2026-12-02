@@ -18,6 +18,9 @@ services:
         value: "True"
       - key: SECRET_KEY
         generateValue: true
+      # Encrypts license numbers and bank details. Keep it safe: losing it makes that data unreadable.
+      - key: FIELD_ENCRYPTION_KEY
+        generateValue: true
       - key: ALLOWED_HOSTS
         fromService:
           type: web
@@ -38,5 +41,37 @@ services:
         value: https://frontend-omega-murex-45.vercel.app
       - key: USE_X_FORWARDED_PROTO
         value: "True"
+      # One proxy (Render's load balancer) sits in front of the app: rate limits use the real client IP.
+      - key: NUM_PROXIES
+        value: "1"
+      # Login codes and password-reset links are emailed; without these, sign-in by code cannot work.
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: CLAIM_ROUTING_ENFORCE_EVALUATION_GATE
         value: "True"
+
+  # --- Background jobs (Celery) --------------------------------------------------------------------
+  # Without these, claims are scored inside the web request and the scheduled jobs never run:
+  # daily policy expiry, daily renewal reminders and weekly model monitoring (config/settings.py,
+  # CELERY_BEAT_SCHEDULE). A worker is a paid Render service (Starter plan), so it is off by default.
+  # To enable: uncomment both services, add the same environment variables as the API to the worker,
+  # and set CELERY_BROKER_URL and REDIS_URL on both services to the Key Value connection string.
+  #
+  # - type: keyvalue
+  #   name: insurex-redis
+  #   plan: free
+  #   ipAllowList: []
+  #
+  # - type: worker
+  #   name: insurex-celery
+  #   runtime: python
+  #   plan: starter
+  #   buildCommand: pip install -r backend/requirements.txt
+  #   # One process runs the worker and the Beat scheduler (-B); fine for a single worker instance.
+  #   startCommand: cd backend/django_backend && celery -A config worker -B -l info

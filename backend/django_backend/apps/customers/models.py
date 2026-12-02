@@ -1,4 +1,6 @@
 from django.db import models
+
+from common.encryption import EncryptedTextField
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
@@ -10,7 +12,8 @@ class Customer(models.Model):
     )
     customer_number = models.CharField(_('customer number'), max_length=20, unique=True)
     date_of_birth = models.DateField(_('date of birth'), blank=True, null=True)
-    license_number = models.CharField(_('license number'), max_length=50, blank=True)
+    # Encrypted at rest (common/encryption.py); cannot be searched.
+    license_number = EncryptedTextField(_('license number'), blank=True)
     license_state = models.CharField(_('license state'), max_length=2, blank=True)
     license_expiry = models.DateField(_('license expiry'), blank=True, null=True)
     credit_score = models.IntegerField(_('credit score'), blank=True, null=True)

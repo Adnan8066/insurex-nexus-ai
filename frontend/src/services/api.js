@@ -23,6 +23,32 @@ const describeErrorDetails = (details) => {
   return ''
 }
 
+export function clearSession() {
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
+  localStorage.removeItem('user')
+}
+
+// One refresh at a time: the server rotates refresh tokens and blacklists the old one, so parallel
+// 401s must share a single refresh call, and the new refresh token must be kept.
+let refreshInFlight = null
+
+export function refreshAccessToken() {
+  if (!refreshInFlight) {
+    const refresh = localStorage.getItem('refresh_token')
+    refreshInFlight = axios.post(`${API_BASE_URL}/auth/token/refresh/`, { refresh })
+      .then((response) => {
+        const tokens = response.data?.data || response.data || {}
+        if (!tokens.access) throw new Error('No access token in refresh response')
+        localStorage.setItem('access_token', tokens.access)
+        if (tokens.refresh) localStorage.setItem('refresh_token', tokens.refresh)
+        return tokens.access
+      })
+      .finally(() => { refreshInFlight = null })
+  }
+  return refreshInFlight
+}
+
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('access_token')
@@ -47,32 +73,16 @@ api.interceptors.response.use(
 
     const originalRequest = error.config
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && localStorage.getItem('refresh_token')) {
       originalRequest._retry = true
-
-      const refreshToken = localStorage.getItem('refresh_token')
-      if (refreshToken) {
-        try {
-          const response = await axios.post(`${API_BASE_URL}/auth/token/refresh/`, {
-            refresh: refreshToken,
-          })
-
-          const responseData = response.data
-          const access = responseData?.data?.access || responseData?.access
-          if (!access) {
-            throw new Error('No access token in refresh response')
-          }
-          localStorage.setItem('access_token', access)
-          originalRequest.headers.Authorization = `Bearer ${access}`
-
-          return api(originalRequest)
-        } catch (refreshError) {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('user')
-          window.location.href = '/'
-          return Promise.reject(refreshError)
-        }
+      try {
+        const access = await refreshAccessToken()
+        originalRequest.headers.Authorization = `Bearer ${access}`
+        return api(originalRequest)
+      } catch (refreshError) {
+        clearSession()
+        window.location.href = '/'
+        return Promise.reject(refreshError)
       }
     }
 
@@ -151,6 +161,27 @@ export function formatApiError(err, fallback = 'Something went wrong. Please try
 
   const fields = describeFieldErrors(data.errors || data)
   return fields || fallback
+}
+
+/**
+ * Every page of a paginated list endpoint, as one { count, results } object (same shape as one page).
+ * Stops after maxPages pages (default 25 x 200 = 5,000 records) and sets `truncated` if more remain.
+ */
+export async function fetchAllPages(path, params = {}, maxPages = 25) {
+  const results = []
+  let count = 0
+  let page = 1
+  let next = null
+  do {
+    const response = await api.get(path, { params: { ...params, page, page_size: 200 } })
+    const data = response.data
+    if (Array.isArray(data)) return { count: data.length, results: data, next: null }
+    results.push(...(data.results || []))
+    count = data.count ?? results.length
+    next = data.next
+    page += 1
+  } while (next && page <= maxPages)
+  return { count, results, next: null, truncated: Boolean(next) }
 }
 
 export default api

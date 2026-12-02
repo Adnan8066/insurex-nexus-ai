@@ -1,4 +1,8 @@
-models/
+models/*
 *.zip
 *.json
 !README.md
+# The selected routing model and its evaluation ship with the app, so production can pass the
+# evaluation gate in apps/claims/assignment.py. Candidates and comparison runs stay local.
+!models/claim_routing_ppo.zip
+!models/claim_routing_ppo.evaluation.json

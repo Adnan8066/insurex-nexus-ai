@@ -48,6 +48,8 @@ jobs:
     env:
       PYTHONHASHSEED: '42'
       DJANGO_SETTINGS_MODULE: config.settings
+      # Settings fail closed (DEBUG off by default); tests run with development settings.
+      DEBUG: 'True'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -30,6 +30,10 @@ def write_json(path, payload):
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + '\n', encoding='utf-8')
 
 
+LUMORA_FRAUD_MIN_AUC = 0.70
+LUMORA_RANGE_COVERAGE = (0.60, 0.95)
+
+
 class Command(BaseCommand):
     help = 'Run dataset validation or trained-model quality gates for MLOps CI.'
 
@@ -197,9 +201,12 @@ class Command(BaseCommand):
         required_artifacts = [
             'fraud_risk.joblib', 'repair_cost.joblib', 'total_loss.joblib',
             'fraud_oracle_fraud.joblib', 'fraud_oracle_evaluation.png',
+            # The US models the app uses for claims filed in it (backend/ml/lumora/*.py --promote).
+            'lumora_fraud.joblib', 'lumora_repair_cost.joblib',
         ]
+        lumora_reports = [models_dir / 'lumora_fraud_report.json', models_dir / 'lumora_repair_cost_report.json']
         errors = []
-        for path in (training_path, data_path):
+        for path in (training_path, data_path, *lumora_reports):
             if not path.is_file():
                 errors.append(f'Missing report: {path.name}')
         artifact_paths = [models_dir / name for name in required_artifacts]
@@ -238,6 +245,8 @@ class Command(BaseCommand):
         if not oracle_rows or float(oracle_selection.get('precision', 0)) <= oracle_rate / oracle_rows:
             errors.append('Fraud Oracle validation precision must exceed the dataset fraud rate.')
 
+        errors.extend(self.lumora_gate_errors(*lumora_reports))
+
         gate = {
             'validated_at': datetime.now(timezone.utc).isoformat(),
             'passed': not errors,
@@ -248,6 +257,11 @@ class Command(BaseCommand):
                 'fraud_precision_above_prevalence': True,
                 'repair_cost_error_metrics_finite': True,
                 'all_expected_artifacts_present': True,
+                'lumora_fraud_roc_auc_minimum': LUMORA_FRAUD_MIN_AUC,
+                'lumora_fraud_beats_rules_at_siu_capacity': True,
+                'lumora_repair_cost_beats_median_baseline': True,
+                'lumora_repair_range_coverage': list(LUMORA_RANGE_COVERAGE),
+                'lumora_feature_sets_match_app': True,
             },
         }
         write_json(models_dir / 'model_quality_gate.json', gate)
@@ -271,8 +285,45 @@ class Command(BaseCommand):
             'artifacts': {path.name: {'bytes': path.stat().st_size, 'sha256': sha256_file(path)} for path in artifact_paths},
             'reports': {
                 path.name: sha256_file(path)
-                for path in (training_path, data_path, models_dir / 'model_quality_gate.json')
+                for path in (training_path, data_path, *lumora_reports, models_dir / 'model_quality_gate.json')
             },
+            # Live models must match these fingerprints (ml_service.py refuses anything else in production).
+            'approved_models': {path.name: sha256_file(path) for path in artifact_paths if path.suffix == '.joblib'},
         }
         write_json(models_dir / 'mlops_manifest.json', manifest)
         self.stdout.write(self.style.SUCCESS('Model metrics passed the CI quality gates; manifest created.'))
+
+    @staticmethod
+    def lumora_gate_errors(fraud_path, repair_path):
+        """Quality gates for the US models trained on Lumora (see backend/ml/lumora)."""
+        from common.fraud_features import FEATURE_SET_VERSION as FRAUD_FEATURES
+        from common.repair_features import FEATURE_SET_VERSION as REPAIR_FEATURES
+
+        errors = []
+        fraud = json.loads(fraud_path.read_text(encoding='utf-8'))
+        model, rules = fraud.get('model', {}), fraud.get('rules', {})
+        auc = model.get('roc_auc')
+        if auc is None or not math.isfinite(float(auc)) or float(auc) < LUMORA_FRAUD_MIN_AUC:
+            errors.append(f'Lumora fraud ROC-AUC must be at least {LUMORA_FRAUD_MIN_AUC} (got {auc}).')
+        model_precision = model.get('at_capacity', {}).get('precision', 0)
+        rules_precision = rules.get('at_capacity', {}).get('precision', 0)
+        if float(model_precision) <= float(rules_precision):
+            errors.append(f'Lumora fraud precision at SIU capacity ({model_precision}) must beat the red-flag '
+                          f'rules ({rules_precision}).')
+        if fraud.get('feature_set') != FRAUD_FEATURES:
+            errors.append(f'Lumora fraud model feature set {fraud.get("feature_set")} does not match the app ({FRAUD_FEATURES}).')
+
+        repair = json.loads(repair_path.read_text(encoding='utf-8'))
+        metrics, baseline = repair.get('model', {}), repair.get('baseline_median_by_cause_and_segment', {})
+        mae, base_mae = metrics.get('mae'), baseline.get('mae')
+        if mae is None or base_mae is None or not float(mae) < float(base_mae):
+            errors.append(f'Lumora repair-cost MAE ({mae}) must beat the median baseline ({base_mae}).')
+        if float(metrics.get('r2', -1)) <= 0:
+            errors.append(f'Lumora repair-cost R2 must be above 0 (got {metrics.get("r2")}).')
+        coverage = float(repair.get('range_10_90_coverage', 0))
+        low, high = LUMORA_RANGE_COVERAGE
+        if not low <= coverage <= high:
+            errors.append(f'Lumora repair-cost 10-90% range should hold {low:.0%}-{high:.0%} of actual costs (got {coverage:.0%}).')
+        if repair.get('feature_set') != REPAIR_FEATURES:
+            errors.append(f'Lumora repair-cost feature set {repair.get("feature_set")} does not match the app ({REPAIR_FEATURES}).')
+        return errors

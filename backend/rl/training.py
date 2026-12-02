@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -359,6 +360,9 @@ def train_and_evaluate(
     results["evaluation_report_path"] = str(
         output_path.with_suffix(".evaluation.json")
     )
+    # Fingerprint of the selected model, so the app can check that this report belongs to the
+    # model file it loads (file times are not reliable after a git checkout).
+    results["model_sha256"] = hashlib.sha256(output_path.read_bytes()).hexdigest()
 
     report_path = output_path.with_suffix(".evaluation.json")
     temporary_report_path = report_path.with_suffix(

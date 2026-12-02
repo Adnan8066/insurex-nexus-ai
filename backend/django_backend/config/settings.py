@@ -10,7 +10,8 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+# Fails closed: DEBUG is on only when explicitly set (the local .env and the test runners set it).
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 SECRET_KEY = os.environ.get('SECRET_KEY')
 if not SECRET_KEY:
     if not DEBUG:
@@ -152,8 +153,8 @@ USE_TZ = True
 # rules live in config/us_rating.py; every figure there is marked SPEC or PLACEHOLDER.
 from .us_rating import US_RATING_TABLES, US_STATE_RULES  # noqa: E402, F401 (read as settings.US_*)
 
-CLAIM_ANNUAL_DEPRECIATION_RATE = os.environ.get('CLAIM_ANNUAL_DEPRECIATION_RATE', '0.05')
-CLAIM_MAX_DEPRECIATION_RATE = os.environ.get('CLAIM_MAX_DEPRECIATION_RATE', '0.80')
+# Settlements above this amount need an administrator to approve them (apps/settlements/views.py).
+SETTLEMENT_EMPLOYEE_APPROVAL_LIMIT = os.environ.get('SETTLEMENT_EMPLOYEE_APPROVAL_LIMIT', '10000')
 
 STATIC_URL = '/static/'
 STATIC_ROOT = os.environ.get('STATIC_ROOT', BASE_DIR / 'staticfiles')
@@ -194,7 +195,7 @@ AUTH_USER_MODEL = 'accounts.User'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'common.authentication.AuditedJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -204,12 +205,15 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'common.pagination.StandardPagination',
     'PAGE_SIZE': 20,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'common.exceptions.custom_exception_handler',
     # Only views that opt in with a throttle_scope are throttled (login, password
     # reset, registration, public callback form).
+    # Number of proxies in front of the app (Render: 1). With 0 the socket address is used, so clients
+    # cannot choose their throttling identity through X-Forwarded-For.
+    'NUM_PROXIES': int(os.environ.get('NUM_PROXIES', '0')),
     'DEFAULT_THROTTLE_RATES': {
         'login': os.environ.get('THROTTLE_LOGIN_RATE', '10/min'),
         'password_reset': os.environ.get('THROTTLE_PASSWORD_RESET_RATE', '5/hour'),
@@ -218,6 +222,32 @@ REST_FRAMEWORK = {
         'public_form': os.environ.get('THROTTLE_PUBLIC_FORM_RATE', '20/hour'),
     },
 }
+
+# Field-level encryption key(s) for sensitive personal data (common/encryption.py). Comma-separated,
+# newest first, to allow rotation. Development falls back to a key derived from SECRET_KEY.
+FIELD_ENCRYPTION_KEY = os.environ.get('FIELD_ENCRYPTION_KEY', '')
+if not FIELD_ENCRYPTION_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('FIELD_ENCRYPTION_KEY must be set when DEBUG=False.')
+    FIELD_ENCRYPTION_KEY = 'dev-only:' + SECRET_KEY
+
+# Serve only model files whose fingerprint is in the approved manifest (ml_service.py). On unless DEBUG.
+ML_REQUIRE_APPROVED_MODELS = os.environ.get('ML_REQUIRE_APPROVED_MODELS', str(not DEBUG)).lower() == 'true'
+
+# Login lockout per account (apps/accounts/security.py), on top of the per-IP throttles.
+LOGIN_MAX_FAILURES = int(os.environ.get('LOGIN_MAX_FAILURES', '5'))
+LOGIN_LOCKOUT_SECONDS = int(os.environ.get('LOGIN_LOCKOUT_SECONDS', str(15 * 60)))
+
+# Throttle counters and login lockouts must be shared by every worker process: Redis when REDIS_URL is
+# set, otherwise a file cache on the server's disk (shared by the gunicorn workers of one instance).
+if os.environ.get('REDIS_URL'):
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+                          'LOCATION': os.environ['REDIS_URL']}}
+elif DEBUG:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+else:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+                          'LOCATION': os.environ.get('FILE_CACHE_DIR', str(BASE_DIR / '.cache'))}}
 
 # Maximum size of a single uploaded document/photo (see common/uploads.py).
 MAX_UPLOAD_BYTES = int(os.environ.get('MAX_UPLOAD_BYTES', 25 * 1024 * 1024))
@@ -296,7 +326,11 @@ SPECTACULAR_SETTINGS = {
     ],
 }
 
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+# Development prints email to the console; production sends it over SMTP (set the EMAIL_* variables).
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend',
+)
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
@@ -331,6 +365,10 @@ CELERY_BEAT_SCHEDULE = {
     'send-renewal-reminders': {
         'task': 'apps.policies.tasks.send_renewal_reminders',
         'schedule': 24 * 60 * 60.0,
+    },
+    'monitor-models': {
+        'task': 'apps.assessments.tasks.monitor_models_task',
+        'schedule': 7 * 24 * 60 * 60.0,
     },
 }
 

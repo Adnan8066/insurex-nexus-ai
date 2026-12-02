@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin
 from common.uploads import validate_upload
 from .models import CallbackRequest, Customer, CustomerDocument
 
@@ -20,7 +21,7 @@ class CallbackRequestSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Consent is required so our team can contact you.')
         return value
 
-class CustomerDocumentSerializer(serializers.ModelSerializer):
+class CustomerDocumentSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = CustomerDocument
         fields = ['id', 'document_type', 'file', 'original_name', 'uploaded_at', 'uploaded_by']

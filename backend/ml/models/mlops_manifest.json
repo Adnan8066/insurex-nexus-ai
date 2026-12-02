@@ -1,0 +1,75 @@
+{
+  "approved_models": {
+    "fraud_oracle_fraud.joblib": "89b96be8ed19b769077e96be01288883cb8a77f39af64e7407cd63051790f416",
+    "fraud_risk.joblib": "ca6249e9df34a9fa0d6d266618139307c7a202332ee34a5d93e4e063d6f53cce",
+    "lumora_fraud.joblib": "2bd2accfa015aab52ddd544fd22f64e0450e34fce804a8b571737b1ee7476414",
+    "lumora_repair_cost.joblib": "8b9e8d9676c3c5a99d9434c52f9a1897aa988d25aa18c1224c63a12b78170543",
+    "repair_cost.joblib": "51abae213cdcb2b6c8ab699dd1709f0e633855e20f3bb3adfe21428a34aa2ef4",
+    "total_loss.joblib": "e82515903adfff6ba8607fd345220c0aba4ed522bc07bbeb6833503f39790e92"
+  },
+  "artifacts": {
+    "fraud_oracle_evaluation.png": {
+      "bytes": 156255,
+      "sha256": "a05cb7cef4a82aee2c0c402b7c6a66a556dc9763a8e4ab7e6e99eecbca86c248"
+    },
+    "fraud_oracle_fraud.joblib": {
+      "bytes": 646759,
+      "sha256": "89b96be8ed19b769077e96be01288883cb8a77f39af64e7407cd63051790f416"
+    },
+    "fraud_risk.joblib": {
+      "bytes": 2716043,
+      "sha256": "ca6249e9df34a9fa0d6d266618139307c7a202332ee34a5d93e4e063d6f53cce"
+    },
+    "lumora_fraud.joblib": {
+      "bytes": 2070997,
+      "sha256": "2bd2accfa015aab52ddd544fd22f64e0450e34fce804a8b571737b1ee7476414"
+    },
+    "lumora_repair_cost.joblib": {
+      "bytes": 14240296,
+      "sha256": "8b9e8d9676c3c5a99d9434c52f9a1897aa988d25aa18c1224c63a12b78170543"
+    },
+    "repair_cost.joblib": {
+      "bytes": 3354595,
+      "sha256": "51abae213cdcb2b6c8ab699dd1709f0e633855e20f3bb3adfe21428a34aa2ef4"
+    },
+    "total_loss.joblib": {
+      "bytes": 72219573,
+      "sha256": "e82515903adfff6ba8607fd345220c0aba4ed522bc07bbeb6833503f39790e92"
+    }
+  },
+  "created_at": "2026-12-02T06:03:13.876676+00:00",
+  "datasets": {
+    "fraud_oracle.csv": {
+      "columns": 33,
+      "label_column": "FraudFound_P",
+      "label_counts": {
+        "0": 14497,
+        "1": 923
+      },
+      "missing_value_fraction": 0.0,
+      "rows": 15420,
+      "sha256": "8b6aa59764ef4f8b058598d3e8f325ef3623f52f4b1cd4ef946baebb5ccfa9a6"
+    },
+    "insurance_claims.csv": {
+      "columns": 40,
+      "label_column": "fraud_reported",
+      "label_counts": {
+        "N": 753,
+        "Y": 247
+      },
+      "missing_value_fraction": 0.027275,
+      "rows": 1000,
+      "sha256": "be11b9370c0cda353a4519832803d07bb90a494e91dfd9d56a85aa4093ba5378"
+    }
+  },
+  "git_revision": "8b9ffec820e74fcf08079ab3bc8b211da31a197c",
+  "python_version": "3.12.10",
+  "reports": {
+    "data_validation.json": "8a6d99f46723e20e9e5e4f763fdf6ede1e0bfbddfb6d769fe7325f0d5d609d3e",
+    "lumora_fraud_report.json": "fecd284e5aabe0d3bb2fc398a8a25433e1ecf86ef0e53e5cb023a2152204bd8c",
+    "lumora_repair_cost_report.json": "7358b9c9f6244e5b0b562f16b78de4b61e21ffe75b4e7c31b591b60f211e7134",
+    "model_quality_gate.json": "5210525c76b86a97e532d3e5b58529b68a680a5acd9046133466d3165abf29e0",
+    "training_report.json": "9b5ec80ffc99f52c78c947dbd8c5c08c3f897c6eac6848ce6b4ae11f952f0738"
+  },
+  "requirements_sha256": "0f106e765c53d9c63bd911916b3df9ab1d27381f4cff99adec43540f403d84bb"
+}

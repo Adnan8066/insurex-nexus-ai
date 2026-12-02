@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import get_user_model
@@ -24,7 +25,7 @@ class PolicyCoverageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_at', 'updated_at']
 
-class PolicyDocumentSerializer(serializers.ModelSerializer):
+class PolicyDocumentSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = PolicyDocument
         fields = ['id', 'document_type', 'file', 'original_name', 'uploaded_at', 'uploaded_by']

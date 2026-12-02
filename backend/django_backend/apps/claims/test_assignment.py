@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 from apps.assessments.models import EmployeeSkill, RoutingAgentProfile
 from apps.claims.assignment import auto_assign_claim, override_assignment
@@ -93,11 +93,31 @@ class AutomaticClaimAssignmentTests(TestCase):
 
     def test_unqualified_ppo_cannot_override_baseline_strategy(self):
         self.employee()
-        with override_settings():
+        with patch('apps.claims.assignment._ppo_gate', return_value=(False, '')):
             assigned = auto_assign_claim(self.claim.pk)
         self.assertEqual(assigned.assigned_adjuster_id, RoutingAgentProfile.objects.get().user_id)
         event = ClaimAssignmentEvent.objects.get(claim=self.claim)
         self.assertNotEqual(event.strategy, 'ppo')
+
+    def test_ppo_gate_requires_the_report_for_this_exact_model(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from apps.claims.assignment import _ppo_gate
+
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder) / 'claim_routing_ppo.zip'
+            model.write_bytes(b'model weights')
+            report = {'model_version': 'claim_routing_ppo', 'evaluation_gate': {'passed': True},
+                      'routing_features': {'profile_version': 2, 'experience_feature': True},
+                      'model_sha256': hashlib.sha256(b'model weights').hexdigest()}
+            model.with_suffix('.evaluation.json').write_text(json.dumps(report), encoding='utf-8')
+            with patch.dict('os.environ', {'CLAIM_ROUTING_MODEL_PATH': str(model)}):
+                self.assertEqual(_ppo_gate(), (True, 'claim_routing_ppo'))
+                model.write_bytes(b'different weights')  # report no longer matches the model
+                self.assertFalse(_ppo_gate()[0])
 
     def test_qualified_ppo_can_route_after_gate_passes(self):
         employee, _ = self.employee()

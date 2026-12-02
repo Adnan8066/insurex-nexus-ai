@@ -4,6 +4,11 @@ from contextvars import ContextVar
 _current_actor = ContextVar('audit_actor', default=None)
 
 
+def set_current_actor(user):
+    """Called by token authentication; AuditActorMiddleware clears it when the request ends."""
+    _current_actor.set(user)
+
+
 def get_current_actor():
     actor = _current_actor.get()
     return actor if actor is not None and getattr(actor, 'is_authenticated', False) else None

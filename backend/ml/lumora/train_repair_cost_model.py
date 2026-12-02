@@ -28,7 +28,8 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'django_backend'))
-from common.repair_features import CATEGORICAL, FEATURE_COLUMNS, FEATURE_SET_VERSION, build_features, lumora_raw_frame  # noqa: E402
+from common.repair_features import CATEGORICAL, FEATURE_COLUMNS, FEATURE_SET_VERSION, NUMERIC, build_features, lumora_raw_frame  # noqa: E402
+from common.monitoring import reference_profile  # noqa: E402
 
 PARAMS = dict(n_estimators=800, learning_rate=0.03, num_leaves=63, min_child_samples=40,
               subsample=0.8, subsample_freq=1, colsample_bytree=0.8, random_state=42, verbose=-1)
@@ -119,6 +120,8 @@ def main():
         'trained_at': datetime.now(timezone.utc).isoformat(),
         'seconds': round(time.time() - started, 1),
     }
+    # What the training inputs looked like, for live drift monitoring (common/monitoring.py).
+    report['reference_profile'] = reference_profile(train[FEATURE_COLUMNS], NUMERIC, CATEGORICAL)
     importance = pd.DataFrame({'feature': FEATURE_COLUMNS, 'gain': model.booster_.feature_importance('gain')})
     report['top_features'] = importance.sort_values('gain', ascending=False).head(10).feature.tolist()
 
