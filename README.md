@@ -45,7 +45,9 @@ An AI-assisted motor insurance platform covering the policy-to-claim lifecycle: 
 │   ├── PROJECT_REFERENCE.md      Full code-level reference
 │   ├── WORKFLOW.md               Policy → quote → claim workflow and endpoints
 │   ├── DATASETS.md               Dataset import and model training
+│   ├── MLOPS_ARCHITECTURE.md     Simple MLOps pipeline architecture
 │   ├── MLOPS_PIPELINE.md         MLOps pipeline structure and current CI flow
+│   ├── MLOPS_MODULAR_STRUCTURE.md Alternative modular organization for future growth
 │   ├── DEPLOYMENT.md             Render + Vercel deployment
 │   ├── TRIAGE_SCORE_ROLLOUT.md   What the triage priority score means, and the field rename plan
 │   └── *.docx, *.pdf             Plain-English overviews of the platform, data and models
@@ -211,7 +213,9 @@ Swagger UI has the full, authoritative list. The policy and claim workflow is de
 
 ## Machine learning
 
+See the [simple MLOps architecture](docs/MLOPS_ARCHITECTURE.md) for the end-to-end flow.
 The end-to-end pipeline layout, Jenkins stages, artifact flow, and serving boundaries are documented in [docs/MLOPS_PIPELINE.md](docs/MLOPS_PIPELINE.md).
+An alternative modular organization and migration sequence are in [docs/MLOPS_MODULAR_STRUCTURE.md](docs/MLOPS_MODULAR_STRUCTURE.md).
 
 InsureX is moving to the US market (see [docs/US_MIGRATION_PLAN.md](docs/US_MIGRATION_PLAN.md)). Until Phase 3 of that plan, `train_project_models` trains on the original US-dollar files `backend/data/insurance_claims.csv` and `backend/data/fraud_oracle.csv`.
 

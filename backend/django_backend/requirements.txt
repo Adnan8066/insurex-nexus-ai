@@ -32,6 +32,7 @@ boto3==1.35.36
 
 # Data Processing
 pandas==2.2.3
+pyarrow>=15
 # Pinned to the versions the shipped models were trained with; joblib
 # artifacts may not load under other scikit-learn/LightGBM/NumPy versions.
 numpy==2.5.3
