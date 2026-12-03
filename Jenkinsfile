@@ -171,5 +171,18 @@ pipeline {
                 }
             }
         }
+
+        stage('Package Versioned Release') {
+            steps {
+                // The packager exports committed backend files and explicitly adds this build's
+                // frontend output, trained models, dependency records, and release manifest.
+                bat 'backend\\django_backend\\.venv\\Scripts\\python.exe scripts\\package_release.py'
+            }
+            post {
+                success {
+                    archiveArtifacts artifacts: 'release-artifacts/*.zip', fingerprint: true
+                }
+            }
+        }
     }
 }

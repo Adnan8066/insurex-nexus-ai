@@ -82,3 +82,6 @@ backend/ml/models/fraud_explainability.json
 backend/ml/models/model_quality_gate.json
 backend/ml/models/mlops_manifest.json
 backend/ml/models/python_environment.txt
+
+# Jenkins release bundles (archived as build artifacts)
+release-artifacts/
