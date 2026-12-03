@@ -72,6 +72,37 @@ _ORACLE_FEATURES = [
 ]
 
 
+
+def _sha256(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _approval_refusal(filename, path):
+    """Why a model file may not be served, or None.
+
+    In production (ML_REQUIRE_APPROVED_MODELS, on unless DEBUG) a model is served only if its SHA-256
+    is listed in mlops_manifest.json under approved_models, which mlops_ci_check --phase quality writes
+    after the model passed the quality gates. A model that skipped or failed the gates is refused.
+    """
+    import json
+    if not getattr(settings, "ML_REQUIRE_APPROVED_MODELS", not settings.DEBUG):
+        return None
+    try:
+        with open(os.path.join(MODELS_DIR, "mlops_manifest.json"), encoding="utf-8") as manifest_file:
+            approved = json.load(manifest_file).get("approved_models", {})
+    except (OSError, ValueError):
+        approved = {}
+    if approved.get(filename) != _sha256(path):
+        return (f"The model file '{filename}' has not passed the quality gates (it is not in the approved "
+                "manifest). Run manage.py mlops_ci_check --phase quality after training.")
+    return None
+
+
 def load_models():
     """Load artifacts lazily and reload them after a new training run."""
     for name, filename in _MODEL_FILES.items():
@@ -89,6 +120,12 @@ def load_models():
             _model_load_errors[name] = f"The backend cannot read the trained model file '{filename}'. Grant the backend process read access to the model artifacts."
             continue
         if _model_mtimes.get(name) != modified:
+            refusal = _approval_refusal(filename, path)
+            if refusal:
+                _models[name] = None
+                _model_mtimes[name] = modified
+                _model_load_errors[name] = refusal
+                continue
             try:
                 _models[name] = _configure_inference_model(joblib.load(path))
                 _model_mtimes[name] = modified

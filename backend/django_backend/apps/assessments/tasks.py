@@ -51,3 +51,11 @@ def enqueue_claim_scoring(claim_id):
         logger.warning('Task queue unavailable; scoring claim %s inline', claim_id, exc_info=True)
         score_claim_async(claim_id)
         return 'inline'
+
+
+@shared_task
+def monitor_models_task(days=30):
+    """Weekly: drift and outcome monitoring of the live US models (apps/assessments/monitoring.py)."""
+    from .monitoring import run_model_monitoring
+    result = run_model_monitoring(days=days)
+    return {name: result[name].get('status') for name in ('fraud', 'repair_cost')}

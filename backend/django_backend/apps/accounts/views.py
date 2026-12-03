@@ -1,4 +1,8 @@
 from rest_framework import status, viewsets
+from apps.auditlog.signals import record_auth_event
+from .security import (
+    clear_login_failures, client_ip, hash_token, login_locked, record_login_failure, revoke_all_sessions,
+)
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -18,7 +22,7 @@ from .serializers import (
     UserSerializer, UserRegistrationSerializer, UserLoginSerializer, AdminUserCreateSerializer,
     PasswordChangeSerializer, PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer, UserUpdateSerializer,
-    RefreshTokenRequestSerializer, LogoutRequestSerializer,
+    LogoutRequestSerializer,
     CustomerCodeRequestSerializer, CustomerCodeVerifySerializer,
 )
 from . import login_codes
@@ -59,8 +63,6 @@ class AuthViewSet(viewsets.GenericViewSet):
             return UserLoginSerializer
         elif self.action == 'logout':
             return LogoutRequestSerializer
-        elif self.action == 'refresh':
-            return RefreshTokenRequestSerializer
         elif self.action == 'me':
             return UserSerializer
         elif self.action == 'update_profile':
@@ -122,14 +124,16 @@ class AuthViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         user = login_codes.verify_code(serializer.validated_data['email'], serializer.validated_data['code'])
         if user is None:
+            record_auth_event('login_failed', request, email=serializer.validated_data['email'], method='email_code')
             return Response({
                 'success': False,
                 'error': {'code': 401, 'message': 'That code is incorrect or has expired. Request a new one.'},
             }, status=status.HTTP_401_UNAUTHORIZED)
 
-        user.last_login_ip = self.get_client_ip(request)
+        user.last_login_ip = client_ip(request)
         user.is_verified = True
         user.save(update_fields=['last_login_ip', 'is_verified'])
+        record_auth_event('login', request, user=user, method='email_code')
         refresh = RefreshToken.for_user(user)
         return Response({
             'success': True,
@@ -147,8 +151,16 @@ class AuthViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
+        if login_locked(email):
+            return Response({
+                'success': False,
+                'error': {'code': 429, 'message': 'Too many failed sign-in attempts. Try again in 15 minutes '
+                                                  'or reset your password.'},
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
         user = User.objects.filter(email__iexact=email).first()
         if not user or not user.check_password(password) or user.role != Role.CUSTOMER:
+            record_login_failure(email)
+            record_auth_event('login_failed', request, email=email)
             return Response({
                 'success': False,
                 'error': {'code': 401, 'message': 'Invalid credentials'},
@@ -159,8 +171,10 @@ class AuthViewSet(viewsets.GenericViewSet):
                 'error': {'code': 403, 'message': 'Account is disabled'},
             }, status=status.HTTP_403_FORBIDDEN)
 
-        user.last_login_ip = self.get_client_ip(request)
+        clear_login_failures(email)
+        user.last_login_ip = client_ip(request)
         user.save(update_fields=['last_login_ip'])
+        record_auth_event('login', request, user=user)
         refresh = RefreshToken.for_user(user)
         return Response({
             'success': True,
@@ -178,16 +192,26 @@ class AuthViewSet(viewsets.GenericViewSet):
         
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
-        
+        if login_locked(email):
+            return Response({
+                'success': False,
+                'error': {'code': 429, 'message': 'Too many failed sign-in attempts. Try again in 15 minutes '
+                                                  'or reset your password.'},
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         try:
             user = User.objects.get(email=email)
         except User.DoesNotExist:
+            record_login_failure(email)
+            record_auth_event('login_failed', request, email=email)
             return Response({
                 'success': False,
                 'error': {'code': 401, 'message': 'Invalid credentials'}
             }, status=status.HTTP_401_UNAUTHORIZED)
         
         if not user.check_password(password) or user.role == Role.CUSTOMER:
+            record_login_failure(email)
+            record_auth_event('login_failed', request, email=email)
             return Response({
                 'success': False,
                 'error': {'code': 401, 'message': 'Invalid credentials'}
@@ -199,8 +223,10 @@ class AuthViewSet(viewsets.GenericViewSet):
                 'error': {'code': 403, 'message': 'Account is disabled'}
             }, status=status.HTTP_403_FORBIDDEN)
         
-        user.last_login_ip = self.get_client_ip(request)
+        clear_login_failures(email)
+        user.last_login_ip = client_ip(request)
         user.save(update_fields=['last_login_ip'])
+        record_auth_event('login', request, user=user)
         
         refresh = RefreshToken.for_user(user)
         return Response({
@@ -216,34 +242,17 @@ class AuthViewSet(viewsets.GenericViewSet):
     def logout(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
-            refresh_token = serializer.validated_data.get('refresh')
-            if refresh_token:
+        refresh_token = serializer.validated_data.get('refresh')
+        if refresh_token:
+            try:
                 token = RefreshToken(refresh_token)
-                token.blacklist()
-        except Exception:
-            pass
-        
+                # Users can only revoke their own sessions.
+                if str(token.get('user_id')) == str(request.user.pk):
+                    token.blacklist()
+            except Exception:
+                logger.info('Logout received an invalid or already revoked refresh token.')
+        record_auth_event('logout', request, user=request.user)
         return Response({'success': True, 'message': 'Logged out successfully'})
-    
-    @action(detail=False, methods=['post'])
-    def refresh(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        refresh_token = serializer.validated_data['refresh']
-        
-        try:
-            token = RefreshToken(refresh_token)
-            access_token = token.access_token
-            return Response({
-                'success': True,
-                'data': {'access': str(access_token)}
-            })
-        except Exception:
-            return Response({
-                'success': False,
-                'error': {'code': 401, 'message': 'Invalid refresh token'}
-            }, status=status.HTTP_401_UNAUTHORIZED)
     
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated], url_path='me')
     def me(self, request):
@@ -384,8 +393,14 @@ class AuthViewSet(viewsets.GenericViewSet):
         
         user.set_password(serializer.validated_data['new_password'])
         user.save()
-        
-        return Response({'success': True, 'message': 'Password changed successfully'})
+        # Sign out every other device; this one gets fresh tokens.
+        revoke_all_sessions(user)
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'success': True,
+            'message': 'Password changed successfully. Other devices were signed out.',
+            'data': {'access': str(refresh.access_token), 'refresh': str(refresh)},
+        })
     
     @action(detail=False, methods=['post'], url_path='forgot_password')
     def forgot_password(self, request):
@@ -396,7 +411,7 @@ class AuthViewSet(viewsets.GenericViewSet):
         try:
             user = User.objects.get(email=email)
             reset_token = secrets.token_urlsafe(32)
-            user.password_reset_token = reset_token
+            user.password_reset_token = hash_token(reset_token)
             user.password_reset_token_created = timezone.now()
             user.save(update_fields=['password_reset_token', 'password_reset_token_created'])
             
@@ -424,7 +439,7 @@ class AuthViewSet(viewsets.GenericViewSet):
         
         token = serializer.validated_data['token']
         try:
-            user = User.objects.get(password_reset_token=token)
+            user = User.objects.get(password_reset_token=hash_token(token))
             if user.password_reset_token_created < timezone.now() - timedelta(hours=1):
                 return Response({
                     'success': False,
@@ -440,14 +455,11 @@ class AuthViewSet(viewsets.GenericViewSet):
         user.password_reset_token = None
         user.password_reset_token_created = None
         user.save()
+        revoke_all_sessions(user)
+        clear_login_failures(user.email)
         
         return Response({'success': True, 'message': 'Password reset successfully'})
     
-    def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            return x_forwarded_for.split(',')[0].strip()
-        return request.META.get('REMOTE_ADDR')
 
 class CustomTokenRefreshView(TokenRefreshView):
     def post(self, request, *args, **kwargs):

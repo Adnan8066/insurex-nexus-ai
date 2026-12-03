@@ -1,0 +1,20 @@
+{
+  "errors": [],
+  "gates": {
+    "all_expected_artifacts_present": true,
+    "classification_roc_auc_minimum": 0.5,
+    "fraud_precision_above_prevalence": true,
+    "fraud_recall_minimum": 0.75,
+    "lumora_feature_sets_match_app": true,
+    "lumora_fraud_beats_rules_at_siu_capacity": true,
+    "lumora_fraud_roc_auc_minimum": 0.7,
+    "lumora_repair_cost_beats_median_baseline": true,
+    "lumora_repair_range_coverage": [
+      0.6,
+      0.95
+    ],
+    "repair_cost_error_metrics_finite": true
+  },
+  "passed": true,
+  "validated_at": "2026-12-02T06:03:13.778555+00:00"
+}

@@ -39,39 +39,39 @@ class SettlementSerializer(serializers.ModelSerializer):
             'customer_name', 'customer_email', 'estimated_amount', 'deductible',
             'depreciation_amount', 'asset_age_years', 'zero_depreciation_applied', 'payout_calculation',
             'approved_amount', 'status', 'payment_status', 'payment_method',
-            'payment_reference', 'bank_account', 'approved_by', 'approved_by_name',
+            'payment_reference', 'bank_account', 'created_by', 'approved_by', 'approved_by_name',
             'approved_at', 'paid_by', 'paid_by_name', 'paid_at', 'notes',
             'created_at', 'updated_at', 'timeline', 'payments'
         ]
         read_only_fields = ['id', 'settlement_number', 'created_at', 'updated_at',
-                           'approved_by', 'approved_at', 'paid_by', 'paid_at']
+                           'approved_by', 'approved_at', 'paid_by', 'paid_at', 'created_by']
 
 class SettlementCreateSerializer(serializers.ModelSerializer):
+    """The payout, deductible and approved amount are calculated on the server, never entered."""
     estimated_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
-    deductible = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
-    approved_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
 
     class Meta:
         model = Settlement
-        fields = [
-            'claim', 'estimated_amount', 'deductible', 'approved_amount',
-            'payment_method', 'bank_account', 'notes'
-        ]
+        fields = ['claim', 'estimated_amount', 'payment_method', 'bank_account', 'notes']
 
     def validate_claim(self, claim):
         if claim.status != ClaimStatus.APPROVED:
             raise serializers.ValidationError('A settlement can only be created for an approved claim.')
         if Settlement.objects.filter(claim=claim).exists():
             raise serializers.ValidationError('A settlement already exists for this claim.')
+        user = self.context['request'].user
+        if user.role == 'employee' and claim.assigned_adjuster_id != user.id:
+            raise serializers.ValidationError('Only the adjuster assigned to this claim can prepare its settlement.')
         return claim
 
+
 class SettlementUpdateSerializer(serializers.ModelSerializer):
+    """Before approval only: a new estimate is re-rated; amounts cannot be typed in."""
+    estimated_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False)
+
     class Meta:
         model = Settlement
-        fields = [
-            'estimated_amount', 'deductible', 'approved_amount', 'payment_method', 'payment_reference',
-            'bank_account', 'notes'
-        ]
+        fields = ['estimated_amount', 'payment_method', 'payment_reference', 'bank_account', 'notes']
 
 class SettlementApproveSerializer(serializers.Serializer):
     approved_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)

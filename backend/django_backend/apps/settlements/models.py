@@ -1,4 +1,6 @@
 from django.db import models
+
+from common.encryption import EncryptedJSONField
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
@@ -25,9 +27,10 @@ class PaymentMethod(models.TextChoices):
 
 class Settlement(models.Model):
     settlement_number = models.CharField(_('settlement number'), max_length=20, unique=True)
+    # PROTECT: a claim with a settlement (and its payment history) cannot be deleted.
     claim = models.OneToOneField(
         'claims.Claim',
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='settlement'
     )
     customer = models.ForeignKey(
@@ -61,7 +64,16 @@ class Settlement(models.Model):
         default=PaymentMethod.BANK_TRANSFER
     )
     payment_reference = models.CharField(_('payment reference'), max_length=100, blank=True)
-    bank_account = models.JSONField(_('bank account details'), default=dict, blank=True)
+    # Encrypted at rest (common/encryption.py).
+    bank_account = EncryptedJSONField(_('bank account details'), default=dict, blank=True)
+    # Who prepared the settlement; the approver must be someone else (maker-checker).
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_settlements'
+    )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -123,7 +135,8 @@ class SettlementTimeline(models.Model):
         return f"{self.settlement} - {self.title}"
 
 class SettlementPayment(models.Model):
-    settlement = models.ForeignKey(Settlement, on_delete=models.CASCADE, related_name='payments')
+    # PROTECT: payment records are never deleted with their settlement.
+    settlement = models.ForeignKey(Settlement, on_delete=models.PROTECT, related_name='payments')
     payment_number = models.CharField(_('payment number'), max_length=20, unique=True)
     amount = models.DecimalField(_('amount'), max_digits=12, decimal_places=2)
     payment_method = models.CharField(_('payment method'), max_length=20, choices=PaymentMethod.choices)

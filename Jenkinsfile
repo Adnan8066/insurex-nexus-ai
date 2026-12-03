@@ -3,6 +3,8 @@ pipeline {
 
     environment {
         PYTHONHASHSEED = '42'
+        // Settings fail closed (DEBUG off by default); CI runs tests with development settings.
+        DEBUG = 'True'
         OMP_NUM_THREADS = '1'
         MKL_NUM_THREADS = '1'
         OPENBLAS_NUM_THREADS = '1'
@@ -56,6 +58,7 @@ pipeline {
                         }
                     }
                     bat 'npm run lint'
+                    bat 'npm test'
                     bat 'npm run build'
                     // Some Jenkins agents return a non-zero npm audit status even when
                     // the report contains only findings below the configured threshold.
@@ -115,13 +118,15 @@ pipeline {
         stage('Generate US Sample Data') {
             steps {
                 dir('backend\\data\\us') {
-                    // Lumora synthetic US book (50K policy terms), regenerated from the fixed seed in
-                    // config.yaml so every build gets identical data. Generated files are not committed.
+                    // Lumora synthetic US book (300K policy terms, about 44K claims, ~90 s), regenerated from
+                    // the fixed seed in config.yaml so every build gets identical data. 50K terms (~7K claims)
+                    // is too small: the repair-cost model then fails its gate against the median baseline.
+                    // Generated files are not committed.
                     bat 'python -c "import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 12))"'
                     bat 'python -m venv .venv'
                     bat '.venv\\Scripts\\python.exe -m pip install --upgrade pip'
                     bat '.venv\\Scripts\\python.exe -m pip install -r requirements.txt'
-                    bat '.venv\\Scripts\\python.exe -m motorsynth.generate config.yaml --terms 50000 --out sample'
+                    bat '.venv\\Scripts\\python.exe -m motorsynth.generate config.yaml --terms 300000 --out sample'
                     bat '.venv\\Scripts\\python.exe checks.py sample'
                 }
             }
@@ -155,6 +160,17 @@ pipeline {
                     // models move to Lumora features (docs/US_MIGRATION_PLAN.md, Phase 3).
                     bat '.venv\\Scripts\\python.exe manage.py train_project_models'
                     bat '.venv\\Scripts\\python.exe manage.py mlops_ci_check --phase explainability'
+                }
+            }
+        }
+
+        stage('Train US Models') {
+            steps {
+                dir('backend') {
+                    // The fraud and repair-cost models the app uses for claims filed in it, trained on the
+                    // Lumora book generated above and installed for the quality gates (--promote).
+                    bat 'django_backend\\.venv\\Scripts\\python.exe ml\\lumora\\train_fraud_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_fraud --promote'
+                    bat 'django_backend\\.venv\\Scripts\\python.exe ml\\lumora\\train_repair_cost_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_repair_cost --promote'
                 }
             }
         }

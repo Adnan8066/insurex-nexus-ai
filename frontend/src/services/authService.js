@@ -1,4 +1,5 @@
-import api from './api'
+import axios from 'axios'
+import api, { API_BASE_URL, clearSession } from './api'
 
 const responseData = (response) => response.data?.data ?? response.data
 
@@ -34,21 +35,19 @@ export const authService = {
 
   async logout() {
     const refreshToken = localStorage.getItem('refresh_token')
+    const accessToken = localStorage.getItem('access_token')
 
-    // Clear the local session before calling the API. If the refresh token is
-    // expired, the API interceptor must not try to refresh it and redirect to
-    // the sign-in page while the user is signing out.
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
-    localStorage.removeItem('user')
-
-    if (refreshToken) {
+    // Revoke the refresh token on the server first, while the access token is still sent. A plain
+    // axios call skips the refresh interceptor, so an expired session cannot trigger a refresh loop.
+    if (refreshToken && accessToken) {
       try {
-        await api.post('/auth/logout/', { refresh: refreshToken })
+        await axios.post(`${API_BASE_URL}/auth/logout/`, { refresh: refreshToken },
+          { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 10000 })
       } catch {
-        // ignore logout errors when backend is not connected
+        // The session is cleared locally even when the server cannot be reached.
       }
     }
+    clearSession()
   },
 
   async forgotPassword(email) {
@@ -94,6 +93,12 @@ export const authService = {
       new_password: data.newPassword ?? data.new_password,
       confirm_password: data.confirmPassword ?? data.confirm_password ?? data.newPassword ?? data.new_password,
     })
+    // The server signs out every device and returns fresh tokens for this one.
+    const tokens = response.data?.data
+    if (tokens?.access && tokens?.refresh) {
+      localStorage.setItem('access_token', tokens.access)
+      localStorage.setItem('refresh_token', tokens.refresh)
+    }
     return responseData(response)
   },
 }

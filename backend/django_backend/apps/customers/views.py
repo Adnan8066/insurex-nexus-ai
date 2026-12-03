@@ -43,7 +43,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['risk_rating']
-    search_fields = ['customer_number', 'user__email', 'user__first_name', 'user__last_name', 'license_number']
+    search_fields = ['customer_number', 'user__email', 'user__first_name', 'user__last_name']
     ordering_fields = ['created_at', 'customer_number', 'risk_rating']
     ordering = ['-created_at']
     

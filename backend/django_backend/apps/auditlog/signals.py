@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from django.db.models.signals import pre_save, post_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
 from .context import get_current_actor
@@ -24,11 +24,21 @@ TRACKED_FIELDS = {
         'case_number', 'status', 'priority', 'investigator_id', 'fraud_alert_id',
         'estimated_completion',
     },
+    'accounts.user': {'email', 'role', 'is_active', 'is_staff', 'is_superuser', 'department'},
+    'customers.customer': {'customer_number', 'license_state', 'risk_rating'},
+    'claims.claimdocument': {'claim_id', 'document_type', 'original_name', 'verified', 'verified_by_id'},
+    'assessments.claimassessment': {
+        'claim_id', 'status', 'fraud_risk_score', 'risk_level', 'total_loss_probability', 'claim_priority',
+        'model_version', 'reviewed_by_id', 'reviewed_at',
+    },
+    'settlements.settlementpayment': {
+        'payment_number', 'settlement_id', 'amount', 'payment_method', 'status', 'initiated_by_id', 'processed_by_id',
+    },
     'settlements.settlement': {
         'settlement_number', 'estimated_amount', 'deductible', 'depreciation_amount',
         'asset_age_years', 'zero_depreciation_applied', 'approved_amount', 'status',
         'payment_status', 'payment_method', 'approved_by_id', 'approved_at',
-        'paid_by_id', 'paid_at',
+        'paid_by_id', 'paid_at', 'created_by_id',
     },
 }
 
@@ -89,4 +99,39 @@ def record_change(sender, instance, created, raw=False, **kwargs):
         action='created' if created else 'updated',
         actor=get_current_actor(),
         changes=changes,
+    )
+
+
+@receiver(post_delete)
+def record_delete(sender, instance, **kwargs):
+    label = sender._meta.label_lower
+    if label not in TRACKED_FIELDS:
+        return
+    AuditEvent.objects.create(
+        entity_type=label,
+        entity_id=str(instance.pk),
+        entity_label=str(instance)[:120],
+        action='deleted',
+        actor=get_current_actor(),
+        changes={field: {'old': json_value(getattr(instance, field, None)), 'new': None}
+                 for field in TRACKED_FIELDS[label]},
+    )
+
+
+def record_auth_event(action, request, user=None, email='', method='password'):
+    """Sign-in, failed sign-in and sign-out events. The email of a failed attempt is hashed."""
+    import hashlib
+
+    from apps.accounts.security import client_ip
+
+    if user is not None:
+        entity_id, label = str(user.pk), user.email[:120]
+    else:
+        entity_id = 'email:' + hashlib.sha256((email or '').strip().lower().encode()).hexdigest()[:24]
+        label = 'unknown or wrong password'
+    AuditEvent.objects.create(
+        entity_type='accounts.user', entity_id=entity_id, entity_label=label, action=action,
+        actor=user if action != 'login_failed' else None,
+        changes={'ip': client_ip(request), 'method': method,
+                 'user_agent': request.META.get('HTTP_USER_AGENT', '')[:200]},
     )

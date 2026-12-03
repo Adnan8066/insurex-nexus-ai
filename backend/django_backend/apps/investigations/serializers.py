@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin
 from common.uploads import EVIDENCE_EXTENSIONS, validate_upload
 from .models import (
     Investigation, InvestigationEvidence, InvestigationNote, InvestigationVehicleCheck, FraudAlert,
@@ -20,7 +21,7 @@ class InvestigationVehicleCheckSerializer(serializers.ModelSerializer):
         fields = ['id', 'check_code', 'check_label', 'result', 'note', 'checked_by', 'checked_by_name', 'checked_at']
         read_only_fields = fields
 
-class InvestigationEvidenceSerializer(serializers.ModelSerializer):
+class InvestigationEvidenceSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     collected_by_name = serializers.CharField(source='collected_by.get_full_name', read_only=True)
     verified_by_name = serializers.CharField(source='verified_by.get_full_name', read_only=True)
     

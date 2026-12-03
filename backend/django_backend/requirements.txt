@@ -32,7 +32,6 @@ boto3==1.35.36
 
 # Data Processing
 pandas==2.2.3
-pyarrow>=15
 # Pinned to the versions the shipped models were trained with; joblib
 # artifacts may not load under other scikit-learn/LightGBM/NumPy versions.
 numpy==2.5.3
@@ -65,3 +64,7 @@ ruff==0.3.3
 # Production
 gunicorn==22.0.0
 whitenoise==6.7.0
+# Field-level encryption of personal data (common/encryption.py)
+cryptography==50.0.0
+# Reads the Lumora parquet tables (import_lumora, Lumora model training)
+pyarrow==26.0.1

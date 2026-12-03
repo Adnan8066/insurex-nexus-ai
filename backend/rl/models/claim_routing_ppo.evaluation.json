@@ -1,0 +1,1702 @@
+{
+  "simulator_only": true,
+  "advisory_only": true,
+  "seed": 123,
+  "training_timesteps": 50000,
+  "reward_weights": {
+    "wait": 10.0,
+    "imbalance": 2.0,
+    "skill_mismatch": 8.0,
+    "assignment": 1.0
+  },
+  "dataset_pretraining": {
+    "method": "behavior_cloning_actor_and_critic_warm_start",
+    "dataset_path": "D:\\InsureX Nexus AI\\backend\\rl\\data\\synthetic_claim_routing_expert_transitions.csv",
+    "transitions": 20000,
+    "epochs": 100,
+    "final_epoch_actor_loss": 0.326813,
+    "final_epoch_critic_loss": 15729.64887,
+    "expert_action_agreement": 0.9992,
+    "agent_slot_shuffling": true,
+    "uses_logged_rewards_for_critic_warm_start": true
+  },
+  "dataset_transitions_used": 20000,
+  "evaluation_steps": 100,
+  "evaluation_seeds": [
+    10123,
+    10124,
+    10125,
+    10126,
+    10127,
+    10128,
+    10129,
+    10130,
+    10131,
+    10132
+  ],
+  "bc_only_model_path": "D:\\InsureX Nexus AI\\backend\\rl\\models\\claim_routing_ppo_bc_only.zip",
+  "bc_only_robust_evaluation": {
+    "evaluation_seed_count": 10,
+    "steps_per_seed": 100,
+    "seeds": [
+      10123,
+      10124,
+      10125,
+      10126,
+      10127,
+      10128,
+      10129,
+      10130,
+      10131,
+      10132
+    ],
+    "synthetic_only": true,
+    "policies": {
+      "random": {
+        "mean": {
+          "average_reward": -4.3022,
+          "average_wait_time": 1.0596,
+          "average_workload_standard_deviation": 2.6796,
+          "skill_mismatch_rate": 0.632
+        },
+        "std": {
+          "average_reward": 1.3981,
+          "average_wait_time": 0.6006,
+          "average_workload_standard_deviation": 0.9106,
+          "skill_mismatch_rate": 0.1746
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -5.7231,
+            "average_wait_time": 1.4162,
+            "average_workload_standard_deviation": 3.2784,
+            "skill_mismatch_rate": 0.8
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -6.3404,
+            "average_wait_time": 0.9205,
+            "average_workload_standard_deviation": 2.6523,
+            "skill_mismatch_rate": 0.89
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -5.4423,
+            "average_wait_time": 1.2578,
+            "average_workload_standard_deviation": 2.6821,
+            "skill_mismatch_rate": 0.77
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": -3.6616,
+            "average_wait_time": 0.7521,
+            "average_workload_standard_deviation": 2.2448,
+            "skill_mismatch_rate": 0.56
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": -2.4605,
+            "average_wait_time": 0.7673,
+            "average_workload_standard_deviation": 2.0512,
+            "skill_mismatch_rate": 0.41
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -6.0274,
+            "average_wait_time": 0.9665,
+            "average_workload_standard_deviation": 2.5824,
+            "skill_mismatch_rate": 0.85
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": -3.115,
+            "average_wait_time": 0.4306,
+            "average_workload_standard_deviation": 1.8344,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": -2.882,
+            "average_wait_time": 0.4619,
+            "average_workload_standard_deviation": 1.9001,
+            "skill_mismatch_rate": 0.47
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.9411,
+            "average_wait_time": 2.6327,
+            "average_workload_standard_deviation": 5.1218,
+            "skill_mismatch_rate": 0.42
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -4.429,
+            "average_wait_time": 0.9901,
+            "average_workload_standard_deviation": 2.4484,
+            "skill_mismatch_rate": 0.65
+          }
+        ]
+      },
+      "least_workload": {
+        "mean": {
+          "average_reward": -1.2629,
+          "average_wait_time": 1.9865,
+          "average_workload_standard_deviation": 5.0883,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0455,
+          "average_wait_time": 4.383,
+          "average_workload_standard_deviation": 7.9022,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.1627,
+            "average_wait_time": 0.6101,
+            "average_workload_standard_deviation": 2.5899,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8224,
+            "average_wait_time": 0.0878,
+            "average_workload_standard_deviation": 2.3239,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3725,
+            "average_wait_time": 0.4735,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8951,
+            "average_wait_time": 0.3306,
+            "average_workload_standard_deviation": 2.2407,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9962,
+            "average_wait_time": 0.8014,
+            "average_workload_standard_deviation": 2.5257,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.9096,
+            "average_wait_time": 0.2807,
+            "average_workload_standard_deviation": 1.9679,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6638,
+            "average_wait_time": 2.0634,
+            "average_workload_standard_deviation": 4.4308,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      },
+      "reward_aware": {
+        "mean": {
+          "average_reward": -1.2644,
+          "average_wait_time": 1.9947,
+          "average_workload_standard_deviation": 5.0888,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0478,
+          "average_wait_time": 4.3821,
+          "average_workload_standard_deviation": 7.9025,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.166,
+            "average_wait_time": 0.6279,
+            "average_workload_standard_deviation": 2.5916,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8321,
+            "average_wait_time": 0.1413,
+            "average_workload_standard_deviation": 2.3217,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3696,
+            "average_wait_time": 0.4577,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8971,
+            "average_wait_time": 0.3201,
+            "average_workload_standard_deviation": 2.2335,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9981,
+            "average_wait_time": 0.811,
+            "average_workload_standard_deviation": 2.5317,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.915,
+            "average_wait_time": 0.2516,
+            "average_workload_standard_deviation": 1.9619,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6742,
+            "average_wait_time": 2.1194,
+            "average_workload_standard_deviation": 4.4441,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      },
+      "ppo": {
+        "mean": {
+          "average_reward": -1.2627,
+          "average_wait_time": 1.9855,
+          "average_workload_standard_deviation": 5.0876,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0457,
+          "average_wait_time": 4.3834,
+          "average_workload_standard_deviation": 7.9025,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.1627,
+            "average_wait_time": 0.6101,
+            "average_workload_standard_deviation": 2.5899,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8224,
+            "average_wait_time": 0.0878,
+            "average_workload_standard_deviation": 2.3239,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3725,
+            "average_wait_time": 0.4735,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8971,
+            "average_wait_time": 0.3201,
+            "average_workload_standard_deviation": 2.2335,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9962,
+            "average_wait_time": 0.8014,
+            "average_workload_standard_deviation": 2.5257,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.9096,
+            "average_wait_time": 0.2807,
+            "average_workload_standard_deviation": 1.9679,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6638,
+            "average_wait_time": 2.0634,
+            "average_workload_standard_deviation": 4.4308,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      }
+    }
+  },
+  "model_path": "D:\\InsureX Nexus AI\\backend\\rl\\models\\claim_routing_ppo.zip",
+  "baselines": {
+    "random": {
+      "steps": 100,
+      "average_reward": -10.2366,
+      "average_wait_time": 23.5211,
+      "average_workload_standard_deviation": 0.0,
+      "skill_mismatch_rate": 0.87
+    },
+    "least_workload": {
+      "steps": 100,
+      "average_reward": -10.2366,
+      "average_wait_time": 23.5211,
+      "average_workload_standard_deviation": 0.0,
+      "skill_mismatch_rate": 0.87
+    },
+    "reward_aware": {
+      "steps": 100,
+      "average_reward": -10.2366,
+      "average_wait_time": 23.5211,
+      "average_workload_standard_deviation": 0.0,
+      "skill_mismatch_rate": 0.87
+    }
+  },
+  "ppo": {
+    "steps": 100,
+    "average_reward": -10.2366,
+    "average_wait_time": 23.5211,
+    "average_workload_standard_deviation": 0.0,
+    "skill_mismatch_rate": 0.87
+  },
+  "robust_evaluation": {
+    "evaluation_seed_count": 10,
+    "steps_per_seed": 100,
+    "seeds": [
+      10123,
+      10124,
+      10125,
+      10126,
+      10127,
+      10128,
+      10129,
+      10130,
+      10131,
+      10132
+    ],
+    "synthetic_only": true,
+    "policies": {
+      "random": {
+        "mean": {
+          "average_reward": -4.3022,
+          "average_wait_time": 1.0596,
+          "average_workload_standard_deviation": 2.6796,
+          "skill_mismatch_rate": 0.632
+        },
+        "std": {
+          "average_reward": 1.3981,
+          "average_wait_time": 0.6006,
+          "average_workload_standard_deviation": 0.9106,
+          "skill_mismatch_rate": 0.1746
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -5.7231,
+            "average_wait_time": 1.4162,
+            "average_workload_standard_deviation": 3.2784,
+            "skill_mismatch_rate": 0.8
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -6.3404,
+            "average_wait_time": 0.9205,
+            "average_workload_standard_deviation": 2.6523,
+            "skill_mismatch_rate": 0.89
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -5.4423,
+            "average_wait_time": 1.2578,
+            "average_workload_standard_deviation": 2.6821,
+            "skill_mismatch_rate": 0.77
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": -3.6616,
+            "average_wait_time": 0.7521,
+            "average_workload_standard_deviation": 2.2448,
+            "skill_mismatch_rate": 0.56
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": -2.4605,
+            "average_wait_time": 0.7673,
+            "average_workload_standard_deviation": 2.0512,
+            "skill_mismatch_rate": 0.41
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -6.0274,
+            "average_wait_time": 0.9665,
+            "average_workload_standard_deviation": 2.5824,
+            "skill_mismatch_rate": 0.85
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": -3.115,
+            "average_wait_time": 0.4306,
+            "average_workload_standard_deviation": 1.8344,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": -2.882,
+            "average_wait_time": 0.4619,
+            "average_workload_standard_deviation": 1.9001,
+            "skill_mismatch_rate": 0.47
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.9411,
+            "average_wait_time": 2.6327,
+            "average_workload_standard_deviation": 5.1218,
+            "skill_mismatch_rate": 0.42
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -4.429,
+            "average_wait_time": 0.9901,
+            "average_workload_standard_deviation": 2.4484,
+            "skill_mismatch_rate": 0.65
+          }
+        ]
+      },
+      "least_workload": {
+        "mean": {
+          "average_reward": -1.2629,
+          "average_wait_time": 1.9865,
+          "average_workload_standard_deviation": 5.0883,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0455,
+          "average_wait_time": 4.383,
+          "average_workload_standard_deviation": 7.9022,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.1627,
+            "average_wait_time": 0.6101,
+            "average_workload_standard_deviation": 2.5899,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8224,
+            "average_wait_time": 0.0878,
+            "average_workload_standard_deviation": 2.3239,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3725,
+            "average_wait_time": 0.4735,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8951,
+            "average_wait_time": 0.3306,
+            "average_workload_standard_deviation": 2.2407,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9962,
+            "average_wait_time": 0.8014,
+            "average_workload_standard_deviation": 2.5257,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.9096,
+            "average_wait_time": 0.2807,
+            "average_workload_standard_deviation": 1.9679,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6638,
+            "average_wait_time": 2.0634,
+            "average_workload_standard_deviation": 4.4308,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      },
+      "reward_aware": {
+        "mean": {
+          "average_reward": -1.2644,
+          "average_wait_time": 1.9947,
+          "average_workload_standard_deviation": 5.0888,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0478,
+          "average_wait_time": 4.3821,
+          "average_workload_standard_deviation": 7.9025,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.166,
+            "average_wait_time": 0.6279,
+            "average_workload_standard_deviation": 2.5916,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8321,
+            "average_wait_time": 0.1413,
+            "average_workload_standard_deviation": 2.3217,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3696,
+            "average_wait_time": 0.4577,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8971,
+            "average_wait_time": 0.3201,
+            "average_workload_standard_deviation": 2.2335,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9981,
+            "average_wait_time": 0.811,
+            "average_workload_standard_deviation": 2.5317,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.915,
+            "average_wait_time": 0.2516,
+            "average_workload_standard_deviation": 1.9619,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6742,
+            "average_wait_time": 2.1194,
+            "average_workload_standard_deviation": 4.4441,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      },
+      "ppo": {
+        "mean": {
+          "average_reward": -1.2627,
+          "average_wait_time": 1.9855,
+          "average_workload_standard_deviation": 5.0876,
+          "skill_mismatch_rate": 0.225
+        },
+        "std": {
+          "average_reward": 2.0457,
+          "average_wait_time": 4.3834,
+          "average_workload_standard_deviation": 7.9025,
+          "skill_mismatch_rate": 0.2623
+        },
+        "per_seed": [
+          {
+            "seed": 10123,
+            "steps": 100,
+            "average_reward": -3.1627,
+            "average_wait_time": 0.6101,
+            "average_workload_standard_deviation": 2.5899,
+            "skill_mismatch_rate": 0.5
+          },
+          {
+            "seed": 10124,
+            "steps": 100,
+            "average_reward": -4.8224,
+            "average_wait_time": 0.0878,
+            "average_workload_standard_deviation": 2.3239,
+            "skill_mismatch_rate": 0.72
+          },
+          {
+            "seed": 10125,
+            "steps": 100,
+            "average_reward": -3.3725,
+            "average_wait_time": 0.4735,
+            "average_workload_standard_deviation": 2.3195,
+            "skill_mismatch_rate": 0.53
+          },
+          {
+            "seed": 10126,
+            "steps": 100,
+            "average_reward": 0.8971,
+            "average_wait_time": 0.3201,
+            "average_workload_standard_deviation": 2.2335,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10127,
+            "steps": 100,
+            "average_reward": 0.9464,
+            "average_wait_time": 0.0792,
+            "average_workload_standard_deviation": 1.9624,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10128,
+            "steps": 100,
+            "average_reward": -1.9962,
+            "average_wait_time": 0.8014,
+            "average_workload_standard_deviation": 2.5257,
+            "skill_mismatch_rate": 0.35
+          },
+          {
+            "seed": 10129,
+            "steps": 100,
+            "average_reward": 0.9436,
+            "average_wait_time": 0.1099,
+            "average_workload_standard_deviation": 1.8201,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10130,
+            "steps": 100,
+            "average_reward": 0.9096,
+            "average_wait_time": 0.2807,
+            "average_workload_standard_deviation": 1.9679,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10131,
+            "steps": 100,
+            "average_reward": -2.3065,
+            "average_wait_time": 15.0287,
+            "average_workload_standard_deviation": 28.702,
+            "skill_mismatch_rate": 0.0
+          },
+          {
+            "seed": 10132,
+            "steps": 100,
+            "average_reward": -0.6638,
+            "average_wait_time": 2.0634,
+            "average_workload_standard_deviation": 4.4308,
+            "skill_mismatch_rate": 0.15
+          }
+        ]
+      }
+    }
+  },
+  "candidate_evaluations": {
+    "behavior_cloned": {
+      "evaluation_seed_count": 10,
+      "steps_per_seed": 100,
+      "seeds": [
+        10123,
+        10124,
+        10125,
+        10126,
+        10127,
+        10128,
+        10129,
+        10130,
+        10131,
+        10132
+      ],
+      "synthetic_only": true,
+      "policies": {
+        "random": {
+          "mean": {
+            "average_reward": -4.3022,
+            "average_wait_time": 1.0596,
+            "average_workload_standard_deviation": 2.6796,
+            "skill_mismatch_rate": 0.632
+          },
+          "std": {
+            "average_reward": 1.3981,
+            "average_wait_time": 0.6006,
+            "average_workload_standard_deviation": 0.9106,
+            "skill_mismatch_rate": 0.1746
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -5.7231,
+              "average_wait_time": 1.4162,
+              "average_workload_standard_deviation": 3.2784,
+              "skill_mismatch_rate": 0.8
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -6.3404,
+              "average_wait_time": 0.9205,
+              "average_workload_standard_deviation": 2.6523,
+              "skill_mismatch_rate": 0.89
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -5.4423,
+              "average_wait_time": 1.2578,
+              "average_workload_standard_deviation": 2.6821,
+              "skill_mismatch_rate": 0.77
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": -3.6616,
+              "average_wait_time": 0.7521,
+              "average_workload_standard_deviation": 2.2448,
+              "skill_mismatch_rate": 0.56
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": -2.4605,
+              "average_wait_time": 0.7673,
+              "average_workload_standard_deviation": 2.0512,
+              "skill_mismatch_rate": 0.41
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -6.0274,
+              "average_wait_time": 0.9665,
+              "average_workload_standard_deviation": 2.5824,
+              "skill_mismatch_rate": 0.85
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": -3.115,
+              "average_wait_time": 0.4306,
+              "average_workload_standard_deviation": 1.8344,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": -2.882,
+              "average_wait_time": 0.4619,
+              "average_workload_standard_deviation": 1.9001,
+              "skill_mismatch_rate": 0.47
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.9411,
+              "average_wait_time": 2.6327,
+              "average_workload_standard_deviation": 5.1218,
+              "skill_mismatch_rate": 0.42
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -4.429,
+              "average_wait_time": 0.9901,
+              "average_workload_standard_deviation": 2.4484,
+              "skill_mismatch_rate": 0.65
+            }
+          ]
+        },
+        "least_workload": {
+          "mean": {
+            "average_reward": -1.2629,
+            "average_wait_time": 1.9865,
+            "average_workload_standard_deviation": 5.0883,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0455,
+            "average_wait_time": 4.383,
+            "average_workload_standard_deviation": 7.9022,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.1627,
+              "average_wait_time": 0.6101,
+              "average_workload_standard_deviation": 2.5899,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8224,
+              "average_wait_time": 0.0878,
+              "average_workload_standard_deviation": 2.3239,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3725,
+              "average_wait_time": 0.4735,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8951,
+              "average_wait_time": 0.3306,
+              "average_workload_standard_deviation": 2.2407,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9962,
+              "average_wait_time": 0.8014,
+              "average_workload_standard_deviation": 2.5257,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.9096,
+              "average_wait_time": 0.2807,
+              "average_workload_standard_deviation": 1.9679,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6638,
+              "average_wait_time": 2.0634,
+              "average_workload_standard_deviation": 4.4308,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        },
+        "reward_aware": {
+          "mean": {
+            "average_reward": -1.2644,
+            "average_wait_time": 1.9947,
+            "average_workload_standard_deviation": 5.0888,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0478,
+            "average_wait_time": 4.3821,
+            "average_workload_standard_deviation": 7.9025,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.166,
+              "average_wait_time": 0.6279,
+              "average_workload_standard_deviation": 2.5916,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8321,
+              "average_wait_time": 0.1413,
+              "average_workload_standard_deviation": 2.3217,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3696,
+              "average_wait_time": 0.4577,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8971,
+              "average_wait_time": 0.3201,
+              "average_workload_standard_deviation": 2.2335,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9981,
+              "average_wait_time": 0.811,
+              "average_workload_standard_deviation": 2.5317,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.915,
+              "average_wait_time": 0.2516,
+              "average_workload_standard_deviation": 1.9619,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6742,
+              "average_wait_time": 2.1194,
+              "average_workload_standard_deviation": 4.4441,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        },
+        "ppo": {
+          "mean": {
+            "average_reward": -1.2627,
+            "average_wait_time": 1.9855,
+            "average_workload_standard_deviation": 5.0876,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0457,
+            "average_wait_time": 4.3834,
+            "average_workload_standard_deviation": 7.9025,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.1627,
+              "average_wait_time": 0.6101,
+              "average_workload_standard_deviation": 2.5899,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8224,
+              "average_wait_time": 0.0878,
+              "average_workload_standard_deviation": 2.3239,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3725,
+              "average_wait_time": 0.4735,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8971,
+              "average_wait_time": 0.3201,
+              "average_workload_standard_deviation": 2.2335,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9962,
+              "average_wait_time": 0.8014,
+              "average_workload_standard_deviation": 2.5257,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.9096,
+              "average_wait_time": 0.2807,
+              "average_workload_standard_deviation": 1.9679,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6638,
+              "average_wait_time": 2.0634,
+              "average_workload_standard_deviation": 4.4308,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        }
+      }
+    },
+    "ppo_fine_tuned": {
+      "evaluation_seed_count": 10,
+      "steps_per_seed": 100,
+      "seeds": [
+        10123,
+        10124,
+        10125,
+        10126,
+        10127,
+        10128,
+        10129,
+        10130,
+        10131,
+        10132
+      ],
+      "synthetic_only": true,
+      "policies": {
+        "random": {
+          "mean": {
+            "average_reward": -4.3022,
+            "average_wait_time": 1.0596,
+            "average_workload_standard_deviation": 2.6796,
+            "skill_mismatch_rate": 0.632
+          },
+          "std": {
+            "average_reward": 1.3981,
+            "average_wait_time": 0.6006,
+            "average_workload_standard_deviation": 0.9106,
+            "skill_mismatch_rate": 0.1746
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -5.7231,
+              "average_wait_time": 1.4162,
+              "average_workload_standard_deviation": 3.2784,
+              "skill_mismatch_rate": 0.8
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -6.3404,
+              "average_wait_time": 0.9205,
+              "average_workload_standard_deviation": 2.6523,
+              "skill_mismatch_rate": 0.89
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -5.4423,
+              "average_wait_time": 1.2578,
+              "average_workload_standard_deviation": 2.6821,
+              "skill_mismatch_rate": 0.77
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": -3.6616,
+              "average_wait_time": 0.7521,
+              "average_workload_standard_deviation": 2.2448,
+              "skill_mismatch_rate": 0.56
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": -2.4605,
+              "average_wait_time": 0.7673,
+              "average_workload_standard_deviation": 2.0512,
+              "skill_mismatch_rate": 0.41
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -6.0274,
+              "average_wait_time": 0.9665,
+              "average_workload_standard_deviation": 2.5824,
+              "skill_mismatch_rate": 0.85
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": -3.115,
+              "average_wait_time": 0.4306,
+              "average_workload_standard_deviation": 1.8344,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": -2.882,
+              "average_wait_time": 0.4619,
+              "average_workload_standard_deviation": 1.9001,
+              "skill_mismatch_rate": 0.47
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.9411,
+              "average_wait_time": 2.6327,
+              "average_workload_standard_deviation": 5.1218,
+              "skill_mismatch_rate": 0.42
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -4.429,
+              "average_wait_time": 0.9901,
+              "average_workload_standard_deviation": 2.4484,
+              "skill_mismatch_rate": 0.65
+            }
+          ]
+        },
+        "least_workload": {
+          "mean": {
+            "average_reward": -1.2629,
+            "average_wait_time": 1.9865,
+            "average_workload_standard_deviation": 5.0883,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0455,
+            "average_wait_time": 4.383,
+            "average_workload_standard_deviation": 7.9022,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.1627,
+              "average_wait_time": 0.6101,
+              "average_workload_standard_deviation": 2.5899,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8224,
+              "average_wait_time": 0.0878,
+              "average_workload_standard_deviation": 2.3239,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3725,
+              "average_wait_time": 0.4735,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8951,
+              "average_wait_time": 0.3306,
+              "average_workload_standard_deviation": 2.2407,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9962,
+              "average_wait_time": 0.8014,
+              "average_workload_standard_deviation": 2.5257,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.9096,
+              "average_wait_time": 0.2807,
+              "average_workload_standard_deviation": 1.9679,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6638,
+              "average_wait_time": 2.0634,
+              "average_workload_standard_deviation": 4.4308,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        },
+        "reward_aware": {
+          "mean": {
+            "average_reward": -1.2644,
+            "average_wait_time": 1.9947,
+            "average_workload_standard_deviation": 5.0888,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0478,
+            "average_wait_time": 4.3821,
+            "average_workload_standard_deviation": 7.9025,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.166,
+              "average_wait_time": 0.6279,
+              "average_workload_standard_deviation": 2.5916,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8321,
+              "average_wait_time": 0.1413,
+              "average_workload_standard_deviation": 2.3217,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3696,
+              "average_wait_time": 0.4577,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8971,
+              "average_wait_time": 0.3201,
+              "average_workload_standard_deviation": 2.2335,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9981,
+              "average_wait_time": 0.811,
+              "average_workload_standard_deviation": 2.5317,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.915,
+              "average_wait_time": 0.2516,
+              "average_workload_standard_deviation": 1.9619,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6742,
+              "average_wait_time": 2.1194,
+              "average_workload_standard_deviation": 4.4441,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        },
+        "ppo": {
+          "mean": {
+            "average_reward": -1.2627,
+            "average_wait_time": 1.9855,
+            "average_workload_standard_deviation": 5.0876,
+            "skill_mismatch_rate": 0.225
+          },
+          "std": {
+            "average_reward": 2.0457,
+            "average_wait_time": 4.3834,
+            "average_workload_standard_deviation": 7.9025,
+            "skill_mismatch_rate": 0.2623
+          },
+          "per_seed": [
+            {
+              "seed": 10123,
+              "steps": 100,
+              "average_reward": -3.1627,
+              "average_wait_time": 0.6101,
+              "average_workload_standard_deviation": 2.5899,
+              "skill_mismatch_rate": 0.5
+            },
+            {
+              "seed": 10124,
+              "steps": 100,
+              "average_reward": -4.8224,
+              "average_wait_time": 0.0878,
+              "average_workload_standard_deviation": 2.3239,
+              "skill_mismatch_rate": 0.72
+            },
+            {
+              "seed": 10125,
+              "steps": 100,
+              "average_reward": -3.3725,
+              "average_wait_time": 0.4735,
+              "average_workload_standard_deviation": 2.3195,
+              "skill_mismatch_rate": 0.53
+            },
+            {
+              "seed": 10126,
+              "steps": 100,
+              "average_reward": 0.8971,
+              "average_wait_time": 0.3201,
+              "average_workload_standard_deviation": 2.2335,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10127,
+              "steps": 100,
+              "average_reward": 0.9464,
+              "average_wait_time": 0.0792,
+              "average_workload_standard_deviation": 1.9624,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10128,
+              "steps": 100,
+              "average_reward": -1.9962,
+              "average_wait_time": 0.8014,
+              "average_workload_standard_deviation": 2.5257,
+              "skill_mismatch_rate": 0.35
+            },
+            {
+              "seed": 10129,
+              "steps": 100,
+              "average_reward": 0.9436,
+              "average_wait_time": 0.1099,
+              "average_workload_standard_deviation": 1.8201,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10130,
+              "steps": 100,
+              "average_reward": 0.9096,
+              "average_wait_time": 0.2807,
+              "average_workload_standard_deviation": 1.9679,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10131,
+              "steps": 100,
+              "average_reward": -2.3065,
+              "average_wait_time": 15.0287,
+              "average_workload_standard_deviation": 28.702,
+              "skill_mismatch_rate": 0.0
+            },
+            {
+              "seed": 10132,
+              "steps": 100,
+              "average_reward": -0.6638,
+              "average_wait_time": 2.0634,
+              "average_workload_standard_deviation": 4.4308,
+              "skill_mismatch_rate": 0.15
+            }
+          ]
+        }
+      }
+    }
+  },
+  "selected_candidate": "behavior_cloned_checkpoint",
+  "model_version": "claim_routing_ppo",
+  "routing_features": {
+    "profile_version": 2,
+    "experience_feature": true
+  },
+  "note": "Metrics use synthetic assumptions. Do not treat them as real-world performance or as authority to route a claim automatically.",
+  "evaluation_gate": {
+    "passed": true,
+    "checks": {
+      "average_reward_at_least_heuristic": true,
+      "average_wait_no_worse_than_heuristic": true,
+      "workload_imbalance_no_worse_than_heuristic": true,
+      "skill_mismatch_no_worse_than_heuristic": true
+    },
+    "note": "Passing synthetic comparisons is necessary for an advisory pilot, not proof of real-world suitability."
+  },
+  "evaluation_report_path": "D:\\InsureX Nexus AI\\backend\\rl\\models\\claim_routing_ppo.evaluation.json",
+  "model_sha256": "97cab4577a4df0bd9ca53fd2f7d849c89e86674822db3ad780e16195f6c53978"
+}

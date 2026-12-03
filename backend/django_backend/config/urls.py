@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
+from common.files import serve_protected_file
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
@@ -35,8 +36,9 @@ urlpatterns = [
     path('api/v1/notifications/', include('apps.notifications.urls')),
     path('api/v1/analytics/', include('apps.analytics.urls')),
     path('api/v1/ai/', include('apps.assessments.ai_urls')),
+    # Uploaded files, through short-lived signed links only (common/files.py).
+    path('api/v1/files/<str:token>/', serve_protected_file, name='protected-file'),
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

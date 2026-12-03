@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from drf_spectacular.utils import extend_schema_field
@@ -18,7 +19,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_at', 'updated_at']
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
+    protected_file_fields = ('avatar',)
     profile = UserProfileSerializer(required=False)
     full_name = serializers.SerializerMethodField()
     name = serializers.SerializerMethodField()
@@ -181,7 +183,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
         return attrs
 
-class UserUpdateSerializer(serializers.ModelSerializer):
+class UserUpdateSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
+    protected_file_fields = ('avatar',)
     profile = UserProfileSerializer(required=False)
     
     class Meta:

@@ -1,9 +1,13 @@
-import api from './api'
+import api, { fetchAllPages } from './api'
 
 export const vehicleService = {
+  // All records unless a specific page is requested, so lists and dashboard counts are complete.
   async getVehicles(params = {}) {
-    const response = await api.get('/vehicles/', { params })
-    return response.data
+    if (params.page) {
+      const response = await api.get('/vehicles/', { params })
+      return response.data
+    }
+    return fetchAllPages('/vehicles/', params)
   },
 
   async getVehicle(id) {

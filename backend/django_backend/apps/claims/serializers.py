@@ -1,11 +1,12 @@
 from django.utils import timezone
 from rest_framework import serializers
+from common.files import ProtectedFileFieldsMixin
 from common.uploads import validate_upload
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from .models import Claim, ClaimDocument, ClaimStatusHistory, ClaimTimeline, ClaimNote, ClaimStatus
 
-class ClaimDocumentSerializer(serializers.ModelSerializer):
+class ClaimDocumentSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     uploaded_by_name = serializers.CharField(source='uploaded_by.get_full_name', read_only=True)
     verified_by_name = serializers.CharField(source='verified_by.get_full_name', read_only=True)
     
@@ -259,6 +260,12 @@ class ClaimUpdateSerializer(serializers.ModelSerializer):
             'loss_state', 'loss_zip', 'loss_city', 'loss_location_type', 'fault_indicator',
             'occupants_in_vehicle', 'operator_listed', 'operator_age', 'odometer_at_loss', 'attorney_represented',
         ]
+
+    def validate_assigned_investigator(self, value):
+        # Same rule as the assign-investigator endpoint: only an active investigator can be assigned.
+        if value is not None and (value.role != 'investigator' or not value.is_active):
+            raise serializers.ValidationError('Choose an active investigator.')
+        return value
 
     # Same checks as when the claim is filed.
     validate_loss_state = ClaimCreateSerializer.validate_loss_state

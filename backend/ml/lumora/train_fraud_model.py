@@ -32,7 +32,8 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 # The feature code is shared with the app (django_backend/common/fraud_features.py), so a claim
 # scored in the app gets exactly the inputs the model was trained on.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'django_backend'))
-from common.fraud_features import CATEGORICAL, FEATURE_COLUMNS, FEATURE_SET_VERSION, build_features as build_model_inputs, lumora_raw_frames  # noqa: E402
+from common.fraud_features import CATEGORICAL, FEATURE_COLUMNS, FEATURE_SET_VERSION, NUMERIC, build_features as build_model_inputs, lumora_raw_frames  # noqa: E402
+from common.monitoring import reference_profile  # noqa: E402
 
 
 def read_table(data_dir, name, columns=None):
@@ -167,6 +168,8 @@ def main():
         'high_share': args.capacity, 'moderate_share': args.moderate_share,
     }
     report['trained_at'] = datetime.now(timezone.utc).isoformat()
+    # What the training inputs looked like, for live drift monitoring (common/monitoring.py).
+    report['reference_profile'] = reference_profile(train[feature_columns], NUMERIC, CATEGORICAL)
     artifact = {'model': model, 'features': feature_columns, 'categorical': CATEGORICAL,
                 'feature_set': FEATURE_SET_VERSION, 'label': args.label, 'score_scale': report['score_scale'],
                 'trained_at': report['trained_at'], 'metrics': {'model': report['model'], 'rules': report['rules']}}

@@ -65,8 +65,9 @@ class AuthHardeningTests(APITestCase):
             self.client.post('/api/v1/auth/login/', {'email': 'victim@example.com', 'password': 'wrong'}, format='json').status_code
             for _ in range(12)
         ]
-        self.assertEqual(codes[:10], [401] * 10)
-        self.assertEqual(codes[-1], status.HTTP_429_TOO_MANY_REQUESTS)
+        # The per-account lockout (LOGIN_MAX_FAILURES = 5) stops guessing before the per-IP throttle does.
+        self.assertEqual(codes[:5], [401] * 5)
+        self.assertEqual(codes[5:], [status.HTTP_429_TOO_MANY_REQUESTS] * 7)
 
     def test_customer_cannot_sign_in_through_staff_login(self):
         get_user_model().objects.create_user(
