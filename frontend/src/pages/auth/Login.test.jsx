@@ -3,18 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Login } from './Login'
 
-const mocks = vi.hoisted(() => ({
-  requestCustomerCode: vi.fn(),
-  customerCodeLogin: vi.fn(),
-  customerLogin: vi.fn(),
-}))
+const mocks = vi.hoisted(() => ({ customerLogin: vi.fn() }))
 
 vi.mock('../../context/useAuth', () => ({
-  useAuth: () => ({ customerCodeLogin: mocks.customerCodeLogin, customerLogin: mocks.customerLogin }),
-}))
-
-vi.mock('../../services', () => ({
-  authService: { requestCustomerCode: (...args) => mocks.requestCustomerCode(...args) },
+  useAuth: () => ({ customerLogin: mocks.customerLogin }),
 }))
 
 vi.mock('../../components/auth/BrandArtwork', () => ({
@@ -32,68 +24,49 @@ function renderLogin() {
   )
 }
 
-describe('Customer sign-in with an emailed code', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.requestCustomerCode.mockResolvedValue({ expires_in_minutes: 10 })
-  })
+describe('Customer sign-in with email and password', () => {
+  beforeEach(() => vi.clearAllMocks())
 
-  it('requests a code, then signs in with it', async () => {
-    mocks.customerCodeLogin.mockResolvedValue({ success: true })
+  it('shows email and password fields without a sign-in code option', () => {
     renderLogin()
 
-    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'pat@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
-
-    await waitFor(() => expect(mocks.requestCustomerCode).toHaveBeenCalledWith('pat@example.com'))
-    expect(await screen.findByRole('status')).toHaveTextContent('expires in 10 minutes')
-
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '482913' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Verify code and sign in' }))
-
-    await waitFor(() =>
-      expect(mocks.customerCodeLogin).toHaveBeenCalledWith({ email: 'pat@example.com', code: '482913' }),
-    )
-    expect(await screen.findByText('PAGE:Dashboard')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.queryByText(/sign-in code/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/email code/i)).not.toBeInTheDocument()
   })
 
-  it('does not submit a code that is not 6 digits', async () => {
-    renderLogin()
-    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'pat@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
-    await screen.findByPlaceholderText('123456')
-
-    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '12ab' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Verify code and sign in' }))
-
-    expect(await screen.findByText('Enter the 6-digit code')).toBeInTheDocument()
-    expect(mocks.customerCodeLogin).not.toHaveBeenCalled()
-  })
-
-  it('shows the error when the code is rejected', async () => {
-    mocks.customerCodeLogin.mockResolvedValue({ success: false, error: 'That code is incorrect or has expired.' })
-    renderLogin()
-    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'pat@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
-    fireEvent.change(await screen.findByPlaceholderText('123456'), { target: { value: '000000' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Verify code and sign in' }))
-
-    expect(await screen.findByText('That code is incorrect or has expired.')).toBeInTheDocument()
-    expect(screen.queryByText('PAGE:Dashboard')).not.toBeInTheDocument()
-  })
-
-  it('still offers password sign-in', async () => {
+  it('signs in with the entered email and password', async () => {
     mocks.customerLogin.mockResolvedValue({ success: true })
     renderLogin()
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in with a password instead' }))
 
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'pat@example.com' } })
-    fireEvent.change(document.querySelector('input[name="password"]'), { target: { value: 'secret-pass' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret-pass' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await waitFor(() =>
       expect(mocks.customerLogin).toHaveBeenCalledWith({ email: 'pat@example.com', password: 'secret-pass' }),
     )
-    expect(mocks.requestCustomerCode).not.toHaveBeenCalled()
+    expect(await screen.findByText('PAGE:Dashboard')).toBeInTheDocument()
+  })
+
+  it('requires both email and password', async () => {
+    renderLogin()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Email is required')).toBeInTheDocument()
+    expect(screen.getByText('Password is required')).toBeInTheDocument()
+    expect(mocks.customerLogin).not.toHaveBeenCalled()
+  })
+
+  it('shows a rejected login error', async () => {
+    mocks.customerLogin.mockResolvedValue({ success: false, error: 'Invalid email or password.' })
+    renderLogin()
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'pat@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-pass' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Invalid email or password.')).toBeInTheDocument()
+    expect(screen.queryByText('PAGE:Dashboard')).not.toBeInTheDocument()
   })
 })
