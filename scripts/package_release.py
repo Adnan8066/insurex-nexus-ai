@@ -45,6 +45,8 @@ def main() -> int:
     build_number = os.environ.get("BUILD_NUMBER", "local")
     build_url = os.environ.get("BUILD_URL")
     artifact_name = f"insurex-nexus-ai-{build_number}-{commit[:12]}.zip"
+    node_version = subprocess.check_output(["node", "--version"], cwd=repo, text=True).strip()
+    npm_version = subprocess.check_output(["npm", "--version"], cwd=repo, text=True).strip()
 
     artifact_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="insurex-release-") as temporary:
@@ -53,7 +55,7 @@ def main() -> int:
 
         # git archive starts from committed files, so Jenkins workspace leftovers are excluded.
         archive = subprocess.Popen(
-            ["git", "archive", "--format=tar", "HEAD", "backend/django_backend", "backend/ml"],
+            ["git", "archive", "--format=tar", "HEAD", "backend/django_backend", "backend/ml/models", "backend/rl"],
             cwd=repo,
             stdout=subprocess.PIPE,
         )
@@ -71,12 +73,42 @@ def main() -> int:
         shutil.copy2(repo / "frontend" / "package.json", frontend_package / "package.json")
         shutil.copy2(repo / "frontend" / "package-lock.json", frontend_package / "package-lock.json")
 
+        # Package Vercel's static Build Output API directly from this build's dist directory.
+        vercel_static = frontend_package / ".vercel" / "output" / "static"
+        shutil.copytree(frontend_dist, vercel_static)
+        (vercel_static.parent / "config.json").write_text(
+            json.dumps({"version": 3, "routes": [
+                {"handle": "filesystem"},
+                {"src": "/(.*)", "dest": "/index.html"},
+            ]}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        shutil.copy2(repo / "deploy" / "Dockerfile", staging / "Dockerfile")
+        shutil.copy2(repo / "deploy" / "entrypoint.sh", staging / "entrypoint.sh")
+
         # Include the models produced by this pipeline run, not stale workspace reports.
         package_models = staging / "backend" / "ml" / "models"
         package_models.mkdir(parents=True, exist_ok=True)
         for model in sorted(models_dir.glob("*.joblib")):
             shutil.copy2(model, package_models / model.name)
-        shutil.copy2(python_environment, package_models / python_environment.name)
+        generated_reports = (
+            "python_environment.txt",
+            "training_report.json",
+            "data_validation.json",
+            "data_drift_report.json",
+            "fraud_explainability.json",
+            "lumora_fraud_report.json",
+            "lumora_repair_cost_report.json",
+            "model_quality_gate.json",
+            "mlops_manifest.json",
+            "fraud_oracle_evaluation.png",
+        )
+        for name in generated_reports:
+            generated = models_dir / name
+            if generated.is_file():
+                shutil.copy2(generated, package_models / name)
+        if not (package_models / python_environment.name).is_file():
+            raise SystemExit("Python dependency record was not copied into the release bundle")
 
         files = {
             path.relative_to(staging).as_posix(): sha256(path)
@@ -91,9 +123,15 @@ def main() -> int:
             "build_url": build_url,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "dependencies": {
+                "python_version": sys.version.split()[0],
+                "node_version": node_version,
+                "npm_version": npm_version,
+                "vercel_cli_version": os.environ.get("VERCEL_CLI"),
+                "container_base_image": "python:3.12-slim-bookworm (linux/amd64)",
                 "python_requirements": "backend/django_backend/requirements.txt",
                 "python_environment": "backend/ml/models/python_environment.txt",
                 "frontend_lockfile": "frontend/package-lock.json",
+                "dockerfile": "Dockerfile",
             },
             "files": files,
         }
@@ -107,7 +145,12 @@ def main() -> int:
                 if path.is_file():
                     bundle.write(path, path.relative_to(staging).as_posix())
 
+        (artifact_path.with_suffix(artifact_path.suffix + ".sha256")).write_text(
+            f"{sha256(artifact_path)}  {artifact_path.name}\n", encoding="ascii"
+        )
+
     print(f"Release artifact: {artifact_path}")
+    print(f"SHA-256: {sha256(artifact_path)}")
     print(f"Git commit: {commit}")
     print(f"Version: {version}")
     return 0

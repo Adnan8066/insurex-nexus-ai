@@ -1,9 +1,4 @@
-"""Background claim scoring.
-
-FNOL should not wait for the models, so new claims are scored on the Celery worker.
-If the broker is unavailable, the claim is scored in the request instead, so a
-queue outage never blocks a claim from being saved.
-"""
+"""Background claim scoring. FNOL submission must not wait for model inference."""
 import logging
 
 from django.db.utils import OperationalError
@@ -38,19 +33,16 @@ def score_claim_async(claim_id):
 
 
 def enqueue_claim_scoring(claim_id):
-    """Queue scoring on the worker. If the queue cannot be reached, score inline."""
+    """Queue scoring on the worker; leave it for a later retry if no worker is available."""
     if not CELERY_INSTALLED:
-        # No queue in this environment: run here. Errors propagate to the caller as usual.
-        score_claim_async(claim_id)
-        return 'inline'
+        logger.warning('Celery is unavailable; skipping inline scoring for claim %s', claim_id)
+        return 'skipped'
     try:
         score_claim_async.delay(claim_id)
         return 'queued'
     except Exception:
-        # Only the send to the broker is retried inline; a failure inside scoring is not.
-        logger.warning('Task queue unavailable; scoring claim %s inline', claim_id, exc_info=True)
-        score_claim_async(claim_id)
-        return 'inline'
+        logger.warning('Task queue unavailable; skipping inline scoring for claim %s', claim_id, exc_info=True)
+        return 'skipped'
 
 
 @shared_task

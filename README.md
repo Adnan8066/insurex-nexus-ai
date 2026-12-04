@@ -53,7 +53,7 @@ An AI-assisted motor insurance platform covering the policy-to-claim lifecycle: 
 │   └── *.docx, *.pdf             Plain-English overviews of the platform, data and models
 ├── ml-learning/                  Self-study notebooks (Python, NumPy, pandas, probability); not used by the app
 ├── render.yaml                   Render Blueprint for the API
-└── Jenkinsfile                   CI: frontend lint/build, backend tests, RL tests, model training
+└── Jenkinsfile                   CI/CD: checks, model training, staged deployment and promotion
 ```
 
 ### Backend apps
@@ -80,7 +80,7 @@ User roles: `customer`, `employee`, `investigator`, `admin`. Each role gets its 
 - Python 3.12 (the version used by CI and Render)
 - Node.js 18+ and npm
 - Optional: PostgreSQL. SQLite is used by default for local development.
-- Optional: Redis, for the Celery worker. Without it, claims are scored inside the request and the scheduled jobs don't run (see [Background jobs](#background-jobs)).
+- Optional: Redis, for the Celery worker. Without it, claim submission stays responsive but automatic scoring is skipped and scheduled jobs don't run (see [Background jobs](#background-jobs)).
 
 ## Quick start (local development)
 
@@ -187,7 +187,7 @@ celery -A config worker -l info --pool=solo   # --pool=solo is needed on Windows
 celery -A config beat -l info
 ```
 
-You don't need Redis to develop. If the broker can't be reached, a new claim is scored inside the request instead, so a queue outage never blocks a claim from being saved. Set `CELERY_TASK_ALWAYS_EAGER=True` to run every task in-process. `manage.py test` always runs tasks in-process.
+You don't need Redis to develop. If the broker can't be reached, claim submission still completes without waiting for model inference; run the claim assessment from the staff dashboard when needed. Set `CELERY_TASK_ALWAYS_EAGER=True` to run every task in-process. `manage.py test` always runs tasks in-process.
 
 ## API overview
 
@@ -292,7 +292,7 @@ Backend settings are read from environment variables. Use `backend/django_backen
 
 Premium rating is not set through environment variables. The tables (third-party premium by engine size, depreciation, NCB, own-damage rates, add-ons, GST) are in `POLICY_RATING_TABLES` in `config/settings.py`, and each figure is marked `SPEC` or `PLACEHOLDER`.
 
-The frontend reads `VITE_API_BASE_URL`.
+The frontend reads `VITE_API_BASE_URL` for local development. Jenkins builds a single release bundle with `VITE_STAGING_API_BASE_URL`, `VITE_PRODUCTION_API_BASE_URL`, and `VITE_PRODUCTION_FRONTEND_HOST` so the same bundle selects the matching API based on its deployed hostname.
 
 Never commit `.env` files or real secrets.
 
@@ -329,7 +329,7 @@ CI also generates the 50K Lumora sample from `backend/data/us/` and runs its int
 - **API:** Render, using [render.yaml](render.yaml). It needs a PostgreSQL `DATABASE_URL`.
 - **Frontend:** Vercel, with SPA rewrites in `frontend/vercel.json`. Set `VITE_API_BASE_URL` to the Render API URL and redeploy.
 
-`render.yaml` deploys only the web service. It has no Redis, Celery worker or beat, so on Render claims are scored inside the request and the daily expiry and renewal-reminder jobs don't run. To get them, add a Redis instance plus worker and beat services and set `CELERY_BROKER_URL`.
+`render.yaml` deploys only the web service. It has no Redis, Celery worker or beat, so on Render claim scoring is skipped and the daily expiry and renewal-reminder jobs don't run. To get them, add a Redis instance plus worker and beat services and set `CELERY_BROKER_URL`.
 
 For step-by-step instructions, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Render's free tier has an ephemeral filesystem, so set `USE_S3_STORAGE=true` with an S3-compatible bucket before you rely on uploaded claim documents in production.
 

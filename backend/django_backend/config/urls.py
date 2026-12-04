@@ -4,6 +4,7 @@ from common.files import serve_protected_file
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
+from django.db import DatabaseError, connection
 from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
@@ -12,8 +13,19 @@ def health_check(request):
     return JsonResponse({'status': 'ok'})
 
 
+def readiness_check(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+    except DatabaseError:
+        return JsonResponse({'status': 'unavailable', 'database': 'unavailable'}, status=503)
+    return JsonResponse({'status': 'ok', 'database': 'ok'})
+
+
 urlpatterns = [
     path('api/health/', health_check, name='health'),
+    path('api/health/ready/', readiness_check, name='readiness'),
     path('', RedirectView.as_view(url='/api/v1/schema/swagger-ui/', permanent=False), name='home'),
     path('admin/', admin.site.urls),
     

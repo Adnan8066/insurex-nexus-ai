@@ -10,10 +10,13 @@ import {
   RefreshCw,
   Download,
   FilePlus2,
+  Car,
+  Plus,
+  ShieldCheck,
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { formatCurrency, formatDate, formatRelativeTime } from '../../utils/helpers'
-import { policyService, claimService } from '../../services'
+import { policyService, claimService, vehicleService } from '../../services'
 import { useAuth } from '../../context/useAuth'
 import { Card, CardHeader, CardContent } from '../../components/ui/Card'
 import { StatusBadge } from '../../components/ui/Badge'
@@ -105,6 +108,7 @@ export function CustomerDashboard() {
   const [loading, setLoading] = useState(true)
   const [policies, setPolicies] = useState([])
   const [claims, setClaims] = useState([])
+  const [vehicles, setVehicles] = useState([])
   const [refreshing, setRefreshing] = useState(false)
   const [connectionError, setConnectionError] = useState(null)
 
@@ -162,14 +166,17 @@ export function CustomerDashboard() {
     setRefreshing(true)
     setConnectionError(null)
     try {
-      const [polRes, clmRes] = await Promise.all([
+      const [polRes, clmRes, vehicleRes] = await Promise.all([
         policyService.getPolicies(),
         claimService.getClaims(),
+        vehicleService.getVehicles(),
       ])
       const pols = Array.isArray(polRes) ? polRes : (polRes.results || [])
       const clms = Array.isArray(clmRes) ? clmRes : (clmRes.results || [])
+      const vehicleRows = Array.isArray(vehicleRes) ? vehicleRes : (vehicleRes.results || [])
       setPolicies(pols.map(mapPolicy))
       setClaims(clms.map(mapClaim))
+      setVehicles(vehicleRows)
       setConnectionError(null)
     } catch (err) {
       setConnectionError(err.response?.data?.detail || err.message || 'Backend unreachable')
@@ -188,6 +195,7 @@ export function CustomerDashboard() {
   }, [fetchData])
 
   const activePolicies = policies.filter((p) => p.status === 'active')
+  const uninsuredVehicles = vehicles.filter((vehicle) => !vehicle.policy)
   const pendingClaims = claims.filter((c) => PENDING_CLAIM_STATUSES.includes(c.status))
   const approvedClaims = claims.filter((c) => ['approved', 'repair_settlement'].includes(c.status))
   const recentClaims = [...claims].sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt)).slice(0, 5)
@@ -246,28 +254,71 @@ export function CustomerDashboard() {
         </Alert>
       )}
 
-      {/* Main actions first: filing a claim is the most common task. */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Need to make a claim?</h2>
-          <p className="text-sm text-slate-500">It takes about 5 minutes. You can add photos now or later.</p>
+      {activePolicies.length === 0 ? (
+        <section className="flex flex-col gap-5 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="rounded-xl bg-white p-3 text-blue-700 shadow-sm">
+              {vehicles.length === 0 ? <Car className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Get started</p>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">
+                {vehicles.length === 0 ? 'Add your vehicle to get started' : 'Request a policy for your vehicle'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {vehicles.length === 0
+                  ? 'Add your vehicle details first. You can request coverage as soon as it is saved.'
+                  : 'Choose a vehicle to compare coverage and send a policy request for review.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {vehicles.length === 0 ? (
+              <Button asChild variant="primary">
+                <Link to="/vehicles/new"><Plus className="mr-2 h-4 w-4" />Add vehicle</Link>
+              </Button>
+            ) : (
+              <>
+                {uninsuredVehicles.map((vehicle) => (
+                  <Button key={vehicle.id} asChild variant="primary">
+                    <Link to={`/vehicles/${vehicle.id}/insure`}>
+                      <ShieldCheck className="mr-2 h-4 w-4" />Request policy for {vehicle.year} {vehicle.make} {vehicle.model}
+                    </Link>
+                  </Button>
+                ))}
+                {uninsuredVehicles.length === 0 && (
+                  <Button asChild variant="secondary"><Link to="/policies">View policies</Link></Button>
+                )}
+                <Button asChild variant="secondary">
+                  <Link to="/vehicles/new"><Plus className="mr-2 h-4 w-4" />Add another vehicle</Link>
+                </Button>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Need to make a claim?</h2>
+            <p className="text-sm text-slate-500">It takes about 5 minutes. You can add photos now or later.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="primary">
+              <Link to="/claims/new"><FilePlus2 className="mr-2 h-4 w-4" />File a claim</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/support"><Headphones className="mr-2 h-4 w-4" />Get help</Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={handleExport} disabled={refreshing} title="Download a PDF summary of your policies and claims">
+              <Download className="mr-2 h-4 w-4" />
+              Download summary
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => fetchData()} loading={refreshing} aria-label="Refresh" title="Refresh">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="primary">
-            <Link to="/claims/new"><FilePlus2 className="mr-2 h-4 w-4" />File a claim</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link to="/support"><Headphones className="mr-2 h-4 w-4" />Get help</Link>
-          </Button>
-          <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={handleExport} disabled={refreshing} title="Download a PDF summary of your policies and claims">
-            <Download className="mr-2 h-4 w-4" />
-            Download summary
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => fetchData()} loading={refreshing} aria-label="Refresh" title="Refresh">
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {metricCards.map((metric) => (

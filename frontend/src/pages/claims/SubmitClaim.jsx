@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Upload,
@@ -83,6 +83,8 @@ export function SubmitClaim() {
   ]
   const [currentStep, setCurrentStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
+  const submissionKey = useRef(globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`)
   const [error, setError] = useState('')
   const [uploadWarning, setUploadWarning] = useState('')
   const [attachments, setAttachments] = useState([])
@@ -299,12 +301,14 @@ export function SubmitClaim() {
       return
     }
     if (!validateCurrentStep()) return
+    if (submitLock.current) return
+    submitLock.current = true
     setSubmitting(true)
     setError('')
 
     try {
       const payload = buildPayload()
-      const response = await claimService.createClaim(payload)
+      const response = await claimService.createClaim(payload, submissionKey.current)
       if (attachments.length > 0) {
         const uploads = await Promise.allSettled(attachments.map(({ file, documentType }) => {
           const uploadData = new FormData()
@@ -323,6 +327,7 @@ export function SubmitClaim() {
     } catch (err) {
       setError(describeSubmitError(err))
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }

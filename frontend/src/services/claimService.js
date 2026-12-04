@@ -15,8 +15,10 @@ export const claimService = {
     return response.data
   },
 
-  async createClaim(data) {
-    const response = await api.post('/claims/', data)
+  async createClaim(data, idempotencyKey) {
+    const response = await api.post('/claims/', data, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    })
     return response.data
   },
 
