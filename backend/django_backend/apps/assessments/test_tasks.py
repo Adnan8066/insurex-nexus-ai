@@ -45,10 +45,9 @@ class ClaimScoringTaskTests(TestCase):
             self.assertIsNone(score_claim_async(999999))
         run.assert_not_called()
 
-    def test_enqueue_runs_inline_when_no_queue_is_installed(self):
+    def test_enqueue_skips_scoring_when_celery_is_not_installed(self):
         claim = self.make_claim('CLM-TASK-3')
         with patch('apps.assessments.ai_views.run_claim_assessment') as run:
-            run.return_value = ClaimAssessment(pk=7)
             with patch('apps.assessments.tasks.CELERY_INSTALLED', False):
-                self.assertEqual(enqueue_claim_scoring(claim.pk), 'inline')
-        run.assert_called_once()
+                self.assertEqual(enqueue_claim_scoring(claim.pk), 'skipped')
+        run.assert_not_called()

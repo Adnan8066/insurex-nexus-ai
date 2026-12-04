@@ -321,11 +321,24 @@ class ClaimAutoAssessmentTests(ClaimTestBase):
         self.assertEqual(response.status_code, 201, response.content)
         return Claim.objects.get(claim_number=response.json()['claim_number'])
 
+    def submit_and_score(self):
+        """Assert submission queues scoring, then execute the worker task explicitly."""
+        from unittest import mock
+        from apps.assessments.tasks import score_claim_async
+
+        with mock.patch('apps.assessments.tasks.enqueue_claim_scoring') as enqueue:
+            with self.captureOnCommitCallbacks(execute=True):
+                claim = self.submit()
+        enqueue.assert_called_once_with(claim.pk)
+        score_claim_async(claim.pk)
+        claim.refresh_from_db()
+        return claim
+
     def test_new_claim_is_scored_and_high_risk_raises_fraud_alert(self):
         from apps.investigations.models import FraudAlert
         cost, fraud, total_loss = _fake_models(fraud=80.0, total_loss=60.0)
         with cost, fraud, total_loss:
-            claim = self.submit()
+            claim = self.submit_and_score()
         self.assertEqual(claim.fraud_risk_score, Decimal('80.00'))
         self.assertEqual(claim.total_loss_probability, Decimal('60.00'))
         self.assertEqual(claim.ai_assessment['fraud_risk']['factors'], ['test factor'])
@@ -336,7 +349,7 @@ class ClaimAutoAssessmentTests(ClaimTestBase):
         from apps.investigations.models import FraudAlert
         cost, fraud, total_loss = _fake_models(fraud=12.0)
         with cost, fraud, total_loss:
-            claim = self.submit()
+            claim = self.submit_and_score()
         self.assertEqual(claim.fraud_risk_score, Decimal('12.00'))
         self.assertFalse(FraudAlert.objects.filter(claim=claim).exists())
 
