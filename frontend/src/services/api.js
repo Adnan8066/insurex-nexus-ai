@@ -1,6 +1,14 @@
 import axios from 'axios'
 
-const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '')
+const hostname = typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase()
+const productionFrontendHost = (import.meta.env.VITE_PRODUCTION_FRONTEND_HOST || '').toLowerCase()
+const hostSpecificApiBase =
+  productionFrontendHost && hostname === productionFrontendHost
+    ? import.meta.env.VITE_PRODUCTION_API_BASE_URL
+    : import.meta.env.VITE_STAGING_API_BASE_URL
+const configuredApiBase = (
+  hostSpecificApiBase || import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+).replace(/\/$/, '')
 export const API_BASE_URL = /\/api\/v1$/.test(configuredApiBase)
   ? configuredApiBase
   : /\/api$/.test(configuredApiBase)

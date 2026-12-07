@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 import logging
 from django_filters.rest_framework import DjangoFilterBackend
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
@@ -97,14 +97,37 @@ class ClaimViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
         instance.delete()
 
     def create(self, request, *args, **kwargs):
+        submission_key = request.headers.get('Idempotency-Key')
+        if submission_key:
+            from uuid import UUID
+            try:
+                submission_key = UUID(submission_key)
+            except (ValueError, TypeError, AttributeError):
+                return Response({'detail': 'Invalid idempotency key.'}, status=status.HTTP_400_BAD_REQUEST)
+            existing = Claim.objects.filter(submission_key=submission_key).first()
+            if existing:
+                if request.user.role == Role.CUSTOMER and existing.customer_id != request.user.pk:
+                    return Response({'detail': 'This idempotency key is already in use.'}, status=status.HTTP_409_CONFLICT)
+                return Response(ClaimSerializer(existing, context={'request': request}).data, status=status.HTTP_200_OK)
+
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
+        try:
+            with transaction.atomic():
+                self.perform_create(serializer, submission_key=submission_key)
+        except IntegrityError:
+            # A concurrent retry with the same key may lose the unique-key race.
+            existing = Claim.objects.filter(submission_key=submission_key).first() if submission_key else None
+            if not existing:
+                raise
+            if request.user.role == Role.CUSTOMER and existing.customer_id != request.user.pk:
+                return Response({'detail': 'This idempotency key is already in use.'}, status=status.HTTP_409_CONFLICT)
+            return Response(ClaimSerializer(existing, context={'request': request}).data, status=status.HTTP_200_OK)
         headers = self.get_success_headers(serializer.instance)
         full = ClaimSerializer(serializer.instance, context={'request': request}).data
         return Response(full, status=status.HTTP_201_CREATED, headers=headers)
     
-    def perform_create(self, serializer):
+    def perform_create(self, serializer, submission_key=None):
         import uuid
         claim_number = f"CLM-{uuid.uuid4().hex[:8].upper()}"
         user = self.request.user
@@ -122,6 +145,7 @@ class ClaimViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
         claim = serializer.save(
             customer=customer,
             claim_number=claim_number,
+            submission_key=submission_key,
             estimated_repair_cost=submitted.get('estimated_repair_cost') or submitted['claim_amount'],
             complexity_score=complexity,
         )
@@ -149,11 +173,13 @@ class ClaimViewSet(AuditActorViewSetMixin, viewsets.ModelViewSet):
         )
         # Score every new claim in the background so staff see triage and total-loss
         # risk without running the assessment by hand. A model or queue outage must not block FNOL.
-        try:
-            from apps.assessments.tasks import enqueue_claim_scoring
-            enqueue_claim_scoring(claim.pk)
-        except Exception:
-            logger.exception('Automatic AI assessment failed for claim %s', claim.claim_number)
+        def queue_claim_scoring():
+            try:
+                from apps.assessments.tasks import enqueue_claim_scoring
+                enqueue_claim_scoring(claim.pk)
+            except Exception:
+                logger.exception('Automatic AI assessment failed for claim %s', claim.claim_number)
+        transaction.on_commit(queue_claim_scoring)
         try:
             from .assignment import auto_assign_claim
             auto_assign_claim(claim.pk)

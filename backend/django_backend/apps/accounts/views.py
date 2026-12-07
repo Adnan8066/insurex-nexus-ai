@@ -199,9 +199,8 @@ class AuthViewSet(viewsets.GenericViewSet):
                                                   'or reset your password.'},
             }, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
             record_login_failure(email)
             record_auth_event('login_failed', request, email=email)
             return Response({

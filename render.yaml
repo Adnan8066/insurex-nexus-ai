@@ -3,8 +3,7 @@ services:
     name: insurex-nexus-api
     runtime: python
     plan: free
-    # Deploys come from the CI/CD workflow (.github/workflows/ci-cd.yml) through a deploy hook,
-    # only after the frontend and backend checks pass.
+    # Legacy native-runtime service kept active until the Jenkins image-backed release path is cut over.
     autoDeploy: false
     buildCommand: pip install -r backend/requirements.txt && python backend/django_backend/manage.py collectstatic --no-input && python backend/django_backend/manage.py migrate && python backend/django_backend/manage.py ensure_admin
     startCommand: python -m gunicorn config.wsgi:application --chdir backend/django_backend --bind 0.0.0.0:$PORT
@@ -45,6 +44,112 @@ services:
       - key: NUM_PROXIES
         value: "1"
       # Login codes and password-reset links are emailed; without these, sign-in by code cannot work.
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: CLAIM_ROUTING_ENFORCE_EVALUATION_GATE
+        value: "True"
+
+  # New image-backed services used by Jenkins' immutable staging-to-production promotion.
+  # The existing native-Python production service is kept for cutover/rollback preparation.
+  - type: web
+    name: insurex-nexus-api-staging
+    runtime: image
+    plan: free
+    autoDeploy: false
+    image:
+      url: ghcr.io/adnan8066/insurex-nexus-ai-api:bootstrap
+      creds:
+        fromRegistryCreds:
+          name: insurex-ghcr-read
+    healthCheckPath: /api/health/ready/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        fromService:
+          type: web
+          name: insurex-nexus-api-staging
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: ""
+      - key: CORS_ALLOWED_ORIGIN_REGEXES
+        value: '^https://frontend-(?!omega-murex-45\.vercel\.app$)[A-Za-z0-9-]+\.vercel\.app$'
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: USE_X_FORWARDED_PROTO
+        value: "True"
+      - key: NUM_PROXIES
+        value: "1"
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: CLAIM_ROUTING_ENFORCE_EVALUATION_GATE
+        value: "True"
+
+  # Render does not allow the current native-Python service to become image-backed in place.
+  # This successor preserves the existing API while a controlled domain cutover is arranged.
+  - type: web
+    name: insurex-nexus-api-v2
+    runtime: image
+    plan: free
+    autoDeploy: false
+    image:
+      url: ghcr.io/adnan8066/insurex-nexus-ai-api:bootstrap
+      creds:
+        fromRegistryCreds:
+          name: insurex-ghcr-read
+    healthCheckPath: /api/health/ready/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: ALLOWED_HOSTS
+        fromService:
+          type: web
+          name: insurex-nexus-api-v2
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://frontend-omega-murex-45.vercel.app
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://frontend-omega-murex-45.vercel.app
+      - key: FRONTEND_URL
+        value: https://frontend-omega-murex-45.vercel.app
+      - key: USE_X_FORWARDED_PROTO
+        value: "True"
+      - key: NUM_PROXIES
+        value: "1"
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_HOST_USER

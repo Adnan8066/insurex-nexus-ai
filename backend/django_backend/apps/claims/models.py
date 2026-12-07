@@ -38,6 +38,7 @@ class ClaimPriority(models.TextChoices):
 
 class Claim(models.Model):
     claim_number = models.CharField(_('claim number'), max_length=20, unique=True)
+    submission_key = models.UUIDField(_('submission key'), unique=True, null=True, blank=True, editable=False)
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

@@ -54,6 +54,7 @@ htmlcov/
 .venv/
 .venv*/
 venv/
+venv-*/
 
 # Uploaded files (claim photos, documents) and local runtime data
 backend/django_backend/media/
@@ -88,3 +89,6 @@ backend/ml/models/python_environment.txt
 # Test coverage output
 coverage/
 coverage.json
+
+# Jenkins release bundles (archived as build artifacts)
+release-artifacts/

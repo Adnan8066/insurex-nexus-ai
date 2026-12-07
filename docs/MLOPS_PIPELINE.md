@@ -49,7 +49,7 @@ Generated data, training outputs, and CI reports should be treated as build arti
 
 | Stage | Current behavior | Main implementation |
 | --- | --- | --- |
-| Data generation | Builds and validates a deterministic 50K-term Lumora sample for the build | `backend/data/us`, `Jenkinsfile` |
+| Data generation | Builds and validates a deterministic 300K-term Lumora sample for the build | `backend/data/us`, `Jenkinsfile` |
 | Data validation | Checks required columns, row counts, label values, target validity, missingness, and records dataset SHA-256 values | `mlops_ci_check --phase data` |
 | Data shift diagnostic | Compares the two halves of the bundled CSVs with PSI / total variation and writes a report | `mlops_ci_check --phase drift` |
 | Training | Fits fraud, repair-cost, total-loss, and Fraud Oracle models; writes metrics and evaluation charts | `manage.py train_project_models` |
@@ -57,6 +57,8 @@ Generated data, training outputs, and CI reports should be treated as build arti
 | Quality gate | Checks expected files and metrics, including ROC-AUC floors and Fraud Oracle validation recall / precision | `mlops_ci_check --phase quality` |
 | Provenance | Writes a manifest with Git revision, Python version, requirements hash, dataset hashes, artifact hashes, and report hashes | `backend/ml/models/mlops_manifest.json` |
 | Artifact retention | Archives and fingerprints model files and reports in Jenkins | `Jenkinsfile` |
+| Release packaging | Builds a versioned ZIP with this build's frontend and trained models, a dependency record, file hashes, and SHA-256 sidecar | `scripts/package_release.py` |
+| Staged delivery | Publishes one digest-pinned GHCR image, deploys it and the packaged Vercel static output to staging, waits for smoke checks and approval, then promotes the same artifacts to production | `Jenkinsfile`, `scripts/cd_pipeline.py` |
 
 The data-shift stage is a CI diagnostic over bundled sample data. It is not a production drift monitor: production request features are not currently collected into a reference/current monitoring pipeline. A report can contain large-shift findings without failing the build; malformed or undersized inputs fail the diagnostic.
 
@@ -88,8 +90,8 @@ python manage.py mlops_ci_check --phase explainability
 python manage.py mlops_ci_check --phase quality
 ```
 
-Training outputs and reports are written under `backend/ml/models/`. Jenkins executes these same MLOps checks after its frontend, backend, and RL checks.
+Training outputs and reports are written under `backend/ml/models/`. Jenkins executes these same MLOps checks after its frontend, backend, and RL checks. The approved release package carries the trained model files into the same container image promoted through staging and production.
 
 ## Operational boundary and next step
 
-The current pipeline builds, evaluates, gates, fingerprints, and archives candidate artifacts. It does not automatically publish a model to a model registry or deploy a candidate into Render. Promotion is a controlled handoff: deploy the intended model files with the backend, then confirm that Django loads the expected artifact. A future production pipeline should add an approved artifact store / registry, an explicit promotion record, and monitoring based on permitted production features and investigator outcomes. Those steps require real, authorized training and monitoring data; synthetic sample reports are not a substitute.
+Jenkins publishes the qualified application image to GHCR and deploys it only after staging smoke checks and an approval gate. The post-deploy monitor checks service readiness and frontend availability; it is not a production model-drift monitor. Production request features and investigator outcomes are not currently collected into a reference/current monitoring pipeline. Synthetic sample reports are not a substitute for permitted production training and monitoring data.

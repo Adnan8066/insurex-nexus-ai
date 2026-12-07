@@ -1,13 +1,5 @@
-# CI/CD for InsureX Nexus AI.
-# CI runs on every push and pull request. CD runs only for pushes to main, and only when every
-# CI job passed, so a failing build is never deployed. Jenkins (Jenkinsfile) stays the full ML
-# pipeline: data generation, model training and the model quality gates.
-#
-# Deploy secrets (GitHub: Settings > Secrets and variables > Actions):
-#   RENDER_DEPLOY_HOOK_URL  Render dashboard > insurex-nexus-api > Settings > Deploy Hook
-#   VERCEL_TOKEN            vercel.com > Account Settings > Tokens
-# Without a secret the matching deploy step is skipped with a warning; CI still runs.
-name: CI/CD
+# CI for InsureX Nexus AI. Production CD runs in Jenkins after its full ML quality gates.
+name: CI
 
 on:
   push:
@@ -63,45 +55,3 @@ jobs:
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
       - run: python -m pytest -q -p no:cacheprovider
-
-  deploy:
-    name: Deploy
-    needs: [frontend, backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    env:
-      # From frontend/.vercel/project.json (identifiers, not secrets).
-      VERCEL_ORG_ID: team_tsdmPCGWG0dMP1ITEcvbXQPX
-      VERCEL_PROJECT_ID: prj_EZftvB16EzXtm3QVD4P1i4x7TMJs
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy API (Render)
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set, so the API was not deployed."
-            exit 0
-          fi
-          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
-          echo "Render deploy started for ${GITHUB_SHA::7}."
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Deploy frontend (Vercel)
-        working-directory: frontend
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN is not set, so the frontend was not deployed."
-            exit 0
-          fi
-          npm install --global vercel@39.1.1
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
