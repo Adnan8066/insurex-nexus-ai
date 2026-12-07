@@ -33,7 +33,7 @@ class FraudOutcomeTests(TestCase):
         values = {'incident_type': 'collision', 'incident_severity': 'minor', 'claim_amount': Decimal('25000'), **extra}
         return Claim.objects.create(
             claim_number=number, customer=self.customer, policy=self.policy, vehicle=self.vehicle,
-            incident_date=timezone.localdate() - timedelta(days=days_ago), location='Ernakulam', **values,
+            incident_date=timezone.localdate() - timedelta(days=days_ago), location='Franklin County', **values,
         )
 
     def record(self, claim, payload, user=None):
@@ -81,7 +81,7 @@ class FraudOutcomeTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['claim_id'], 'CLM-OUT00001')
         self.assertEqual(rows[0]['outcome'], 'fraud')
-        self.assertEqual(rows[0]['district'], 'Ernakulam')
+        self.assertEqual(rows[0]['district'], 'Franklin County')
         self.assertEqual(rows[0]['police_report'], 'N')
         self.assertNotIn('customer', ' '.join(rows[0].keys()))
 

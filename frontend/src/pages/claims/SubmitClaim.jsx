@@ -26,7 +26,7 @@ import { Alert } from '../../components/ui/Alert'
 const incidentTypeOptions = INCIDENT_TYPES.map(({ value, label, hint }) => ({ value, label: `${label} - ${hint}` }))
 const severityOptions = INCIDENT_SEVERITIES.map(({ value, label, hint }) => ({ value, label: `${label} - ${hint}` }))
 
-// Local dates/times (toISOString would give the UTC date, which is yesterday early in the morning in India).
+// Local dates/times (toISOString would give the UTC date, which can be the previous day in the evening in the US).
 const pad = (n) => String(n).padStart(2, '0')
 const localToday = () => {
   const now = new Date()

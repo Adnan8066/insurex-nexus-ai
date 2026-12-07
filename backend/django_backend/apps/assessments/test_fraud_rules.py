@@ -1,6 +1,5 @@
 from datetime import timedelta
 from decimal import Decimal
-from unittest import mock
 
 import pandas as pd
 from django.test import TestCase
@@ -53,17 +52,16 @@ class RedFlagTests(TestCase):
 
 
 class ModelInputTests(TestCase):
-    def test_amounts_are_converted_to_dataset_currency_and_severity_kept_apart(self):
-        customer, policy, vehicle = make_customer_records('rupees', 'VINRUPEE000000001')
+    def test_amounts_are_in_dollars_and_severity_kept_apart(self):
+        customer, policy, vehicle = make_customer_records('dollars', 'VINUSD0000000000001')
         claim = Claim.objects.create(
             claim_number='CLM-R00001', customer=customer, policy=policy, vehicle=vehicle,
             incident_date=timezone.localdate(), incident_type='collision', incident_severity='minor',
             location='Somewhere', claim_amount=Decimal('83000'),
         )
-        with mock.patch('apps.assessments.ai_views.CURRENCY_PER_DATASET_UNIT', 83.0):
-            row = claim_model_input(claim)
-        self.assertAlmostEqual(row['total_claim_amount'], 1000.0)
-        self.assertAlmostEqual(row['policy_annual_premium'], 1000 / 83)
+        row = claim_model_input(claim)
+        self.assertAlmostEqual(row['total_claim_amount'], 83000.0)
+        self.assertAlmostEqual(row['policy_annual_premium'], float(policy.premium))
         self.assertEqual(row['incident_severity'], 'Trivial Damage')
 
     def test_total_loss_input_uses_vehicle_value_and_age(self):

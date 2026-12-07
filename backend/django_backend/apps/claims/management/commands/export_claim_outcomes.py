@@ -27,7 +27,7 @@ class Command(BaseCommand):
     help = 'Export claims that have a recorded fraud outcome to a CSV file.'
 
     def add_arguments(self, parser):
-        parser.add_argument('output', help='Path of the CSV file to write, e.g. kerala_claims.csv')
+        parser.add_argument('output', help='Path of the CSV file to write, e.g. claim_outcomes.csv')
 
     def handle(self, *args, **options):
         output = Path(options['output'])

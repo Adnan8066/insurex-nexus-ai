@@ -117,7 +117,6 @@ Floats can't represent 0.1 exactly, so rounding errors accumulate. Money always 
 
 **Q: How is the settlement payout calculated?**
 In `settlements/services/payout.py`:
-- **India:** `payout = max(0, repair_cost − deductible − depreciation)`, where depreciation is 5% per year of vehicle age, capped at 80%, and waived with the zero-depreciation add-on.
 - **US:** cost, or actual cash value (ACV) for a total loss, minus the applicable coverage deductible.
 
 **Q: What controls protect settlements (money)?**
@@ -515,7 +514,7 @@ Have 4–5 ready, each with its fix:
 1. **Synthetic and benchmark data:** retrain on real investigator outcomes, and correct for selection bias.
 2. **Tokens in `localStorage`:** move the refresh token to an httpOnly cookie.
 3. **No model registry or automatic promotion:** MLflow registry, shadow deployment, then canary.
-4. **US migration incomplete:** some India-specific logic remains (IDV, NCB, INR formatting in places).
+4. **Open US items:** see the phase list in `docs/US_MIGRATION_PLAN.md` for what is still pending.
 5. **Celery off in production:** paid Redis and a worker.
 6. **No E2E tests, and CI tests on SQLite rather than Postgres.**
 7. **Single-vehicle policy foreign key:** US policies cover several vehicles (Lumora mapping gap, Phase 6).

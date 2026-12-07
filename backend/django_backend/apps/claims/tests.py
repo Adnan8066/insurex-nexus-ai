@@ -304,10 +304,6 @@ class ClaimAutoAssessmentTests(ClaimTestBase):
     def setUp(self):
         super().setUp()
         from unittest import mock
-        # These tests fake the dataset fraud model; keep the trained vehicle_fraud model out of the way.
-        patcher = mock.patch('apps.assessments.vehicle_fraud.score_claim', return_value=None)
-        patcher.start()
-        self.addCleanup(patcher.stop)
         # ...and the installed US (Lumora) fraud model, which app claims use first.
         lumora = mock.patch('ml_service.lumora_fraud_available', return_value=False)
         lumora.start()

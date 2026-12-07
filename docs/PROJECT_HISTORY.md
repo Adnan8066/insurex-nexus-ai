@@ -1,5 +1,7 @@
 # InsureX Nexus AI: complete project history (Day 1 to today)
 
+> **Current state (7 Dec 2026): US only.** The product, its data, its models and its documents are for US customers. The India-based phase (rupee datasets, the Indian vehicle-fraud model and the INR display) was removed on 24 Nov and in the 7 Dec cleanup. The dated entries below are kept as the record of how the project got there; they are not descriptions of the current system.
+
 This document covers the project from the first commit (**9 Oct 2026**) to today (**7 Dec 2026**). That is about two months, **172 commits** on **30 working days**, by two contributors: **Mohammad Adnan** and **Akshay Kumar M S**.
 
 It was built from the git history (`git log`), the code, and the model and MLOps reports in the repo. Commits with vague messages such as "new", "fix" and "latest changes" are described by what their diffs actually changed.
@@ -58,7 +60,7 @@ InsureX Nexus AI is a **US personal-auto insurance claims platform**. Customers 
 | # | Phase | Dates | What happened |
 |---|---|---|---|
 | 1 | **Foundation** | 9–12 Oct | Repo created. Full React frontend added. Django backend and AI/ML/RL folders organised. First 3 ML models trained on `insurance_claims.csv`. |
-| 2 | **Real app + first ML pipeline** | 13–16 Oct | Demo data removed and pages made professional. First Jenkinsfile. Kaggle datasets imported. `train_project_models` command added. Fraud model tuned. Role-based security. INR currency. |
+| 2 | **Real app + first ML pipeline** | 13–16 Oct | Demo data removed and pages made professional. First Jenkinsfile. Kaggle datasets imported. `train_project_models` command added. Fraud model tuned. Role-based security. Currency display was rupee at this stage (later changed to US dollars). |
 | 3 | **Workflows, RL and deployment** | 19 Oct – 3 Nov | Policies, repair shops and settlements rebuilt. First RL claim-routing simulator (PPO). YOLOv8 photo damage models added and later removed. Free deployment on Render. Auto-assignment of claims. |
 | 4 | **India data + quality** | 5–17 Nov | Fraud rules engine and vehicle-fraud model. Separate customer and staff login. Synthetic India (₹) datasets. Big cleanup. SHAP-style explanations. Demo loader. Audit log. RL algorithm comparison. |
 | 5 | **MLOps in Jenkins** | 19–24 Nov | Investigator vehicle checks. `mlops_ci_check` (data validation, drift, explainability, quality gates). Dependency audits, coverage and lint. |

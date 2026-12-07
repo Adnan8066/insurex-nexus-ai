@@ -6,7 +6,7 @@ An AI-assisted motor insurance platform covering the policy-to-claim lifecycle: 
 - **Backend:** Django 5 + Django REST Framework, JWT auth, OpenAPI docs, Celery + Redis for background jobs (deployed on Render)
 - **ML:** scikit-learn / LightGBM tabular models, Stable-Baselines3 PPO for routing advice
 
-> **Demonstration only.** Premium tables follow an IRDAI-style structure, but several figures are placeholders, not approved insurer rates. The Indian training data and the RL routing data are synthetic. The triage priority score ranks claims for review and is never a fraud verdict; only an investigator's recorded outcome is. Every AI output is advisory and needs a human decision.
+> **Demonstration only.** Premium tables follow a US auto structure, but several figures are placeholders, not approved insurer rates. The training data and the RL routing data are synthetic. The triage priority score ranks claims for review and is never a fraud verdict; only an investigator's recorded outcome is. Every AI output is advisory and needs a human decision.
 
 ## Repository layout
 
@@ -51,7 +51,6 @@ An AI-assisted motor insurance platform covering the policy-to-claim lifecycle: 
 │   ├── DEPLOYMENT.md             Render + Vercel deployment
 │   ├── TRIAGE_SCORE_ROLLOUT.md   What the triage priority score means, and the field rename plan
 │   └── *.docx, *.pdf             Plain-English overviews of the platform, data and models
-├── ml-learning/                  Self-study notebooks (Python, NumPy, pandas, probability); not used by the app
 ├── render.yaml                   Render Blueprint for the API
 └── Jenkinsfile                   CI/CD: checks, model training, staged deployment and promotion
 ```
@@ -62,7 +61,7 @@ An AI-assisted motor insurance platform covering the policy-to-claim lifecycle: 
 | --- | --- |
 | `accounts` | Custom user model, JWT auth, roles |
 | `customers` | Customer profiles, callback requests |
-| `policies` | Policy applications, IRDAI-style quotes, binding, premium history, endorsements, expiry and renewal-reminder jobs |
+| `policies` | Policy applications, US auto quotes, binding, premium history, endorsements, expiry and renewal-reminder jobs |
 | `vehicles` | Insured vehicle records, including engine capacity and ex-showroom price used for rating |
 | `claims` | FNOL, claim lifecycle, dataset import, model training and demo commands |
 | `assessments` | AI assessment, triage priority score, background claim scoring, RL routing advisory, workforce endpoints |
@@ -147,7 +146,7 @@ python manage.py load_demo            # safe to run again; nothing is duplicated
 python manage.py load_demo --reset    # delete the demo data (only the demo data) and recreate it
 ```
 
-It creates 3 customers in Bengaluru, Gurugram and Chennai with Indian cars and active policies, 7 claims that show the AI at work (an honest fender-bender, an inflated repair bill, a late claim on a brand-new policy, a night-time theft with no FIR under investigation, a flood write-off, a windshield and a three-car accident with injuries), and scores every claim with the AI models. Log in with:
+It creates 3 US customers in Columbus OH, Atlanta GA and Houston TX with US cars and active policies, several claims that show the AI at work (an honest fender-bender, an inflated repair bill, a late claim on a brand-new policy, a night-time theft with no police report, a flood write-off, a windshield and a three-car accident with injuries), and scores every claim with the AI models. Log in with:
 
 | Role | Where | Login |
 | --- | --- | --- |
@@ -238,7 +237,6 @@ The training commands write these artifacts to [backend/ml/models/](backend/ml/m
 | `repair_cost.joblib` | Repair-cost regression | `train_project_models` |
 | `total_loss.joblib` | Total-loss classifier | `train_project_models` |
 | `training_report.json`, `fraud_oracle_evaluation.png` | Metrics and evaluation charts | `train_project_models` |
-| `vehicle_fraud.joblib`, `vehicle_fraud_report.json` | Vehicle-level fraud model and its report | `train_vehicle_fraud_model` (no US dataset yet; returns in Phase 3) |
 
 To retrain and re-score, from `backend/django_backend`:
 
@@ -282,7 +280,6 @@ Backend settings are read from environment variables. Use `backend/django_backen
 | `CELERY_TASK_ALWAYS_EAGER` | `False` | `True` runs tasks in-process with no broker |
 | `USE_S3_STORAGE`, `AWS_*` | `False` | S3-compatible storage for uploads (S3, Cloudflare R2, Supabase) |
 | `CLAIM_ANNUAL_DEPRECIATION_RATE`, `CLAIM_MAX_DEPRECIATION_RATE` | `0.05`, `0.80` | Settlement depreciation |
-| `ML_CURRENCY_PER_DATASET_UNIT` | `1` | Keep `1`: the models are trained on US-dollar data |
 | `CLAIM_ROUTING_MODEL_PATH`, `CLAIM_ROUTING_ENFORCE_EVALUATION_GATE` | — | RL routing artifact and evaluation gate |
 | `JWT_ACCESS_TOKEN_LIFETIME_MINUTES`, `JWT_REFRESH_TOKEN_LIFETIME_DAYS` | `60`, `7` | Token lifetimes |
 | `EMAIL_*` | console backend | SMTP settings; also used to send customer sign-in codes |

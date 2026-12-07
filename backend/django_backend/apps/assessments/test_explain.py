@@ -13,8 +13,8 @@ def _claim(**overrides):
     return SimpleNamespace(**values)
 
 
-class RupeesTests(SimpleTestCase):
-    def test_indian_digit_grouping(self):
+class DollarTests(SimpleTestCase):
+    def test_dollar_grouping(self):
         self.assertEqual(dollars(950), '$950')
         self.assertEqual(dollars(54500), '$54,500')
         self.assertEqual(dollars(760000), '$760,000')
