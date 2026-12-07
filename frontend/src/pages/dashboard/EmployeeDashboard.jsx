@@ -241,7 +241,7 @@ export function EmployeeDashboard() {
     {
       title: 'High Triage Priority',
       value: highRiskCount,
-      caption: 'Claims ranked high for review priority (Heuristic v1)',
+      caption: 'Claims ranked high for review priority',
       icon: AlertTriangle,
       iconColor: 'text-red-600',
       bgColor: 'bg-red-50',
@@ -396,7 +396,7 @@ export function EmployeeDashboard() {
             <Card>
               <CardHeader
                 title="Fraud Alerts"
-                subtitle="Claims with a medium or high triage priority score (Heuristic v1)"
+                subtitle="Claims with a medium or high triage priority score"
               />
               <CardContent className="p-0">
                 {fraudAlerts.length > 0 ? (

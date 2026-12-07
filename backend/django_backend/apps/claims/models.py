@@ -174,11 +174,15 @@ class ClaimFeature(models.Model):
     claim = models.ForeignKey(Claim, on_delete=models.CASCADE, related_name='features')
     coverage = models.CharField(_('coverage'), max_length=8, choices=COVERAGES)
     loss_subtype = models.CharField(_('loss subtype'), max_length=30, blank=True)
-    claimant_ref = models.CharField(_('claimant'), max_length=40, blank=True)
+    claimant_ref = models.CharField(_('claimant'), max_length=40, blank=True, db_index=True)
     claimant_role = models.CharField(_('claimant role'), max_length=30, blank=True)
     injury_type = models.CharField(_('injury type'), max_length=40, blank=True)
-    attorney_ref = models.CharField(_('attorney'), max_length=40, blank=True)
+    attorney_ref = models.CharField(_('attorney'), max_length=40, blank=True, db_index=True)
     attorney_retained_date = models.DateField(_('attorney retained'), blank=True, null=True)
+    # The shop repairing the vehicle on this line (ServiceProvider.external_ref), and the other
+    # party's vehicle. Fraud model v2 counts earlier claims that share either.
+    repair_vendor_ref = models.CharField(_('repair shop'), max_length=40, blank=True, db_index=True)
+    tp_vehicle_vin = models.CharField(_('other vehicle VIN'), max_length=17, blank=True, db_index=True)
     acv = models.DecimalField(_('actual cash value'), max_digits=12, decimal_places=2, blank=True, null=True)
     loss_amount = models.DecimalField(_('loss amount'), max_digits=12, decimal_places=2, default=0)
     deductible_applied = models.DecimalField(_('deductible applied'), max_digits=10, decimal_places=2, default=0)
@@ -199,6 +203,75 @@ class ClaimFeature(models.Model):
 
     def __str__(self):
         return f"{self.claim.claim_number} - {self.coverage}"
+
+
+class ServiceProvider(models.Model):
+    """A repair shop, medical provider, attorney or other vendor that claims are paid to."""
+
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True)
+    provider_type = models.CharField(_('provider type'), max_length=20, blank=True)
+    name = models.CharField(_('name'), max_length=120, blank=True)
+    state = models.CharField(_('state'), max_length=2, blank=True)
+    established_date = models.DateField(_('established'), blank=True, null=True)
+    drp_flag = models.BooleanField(_('direct repair program'), default=False)
+    labor_rate = models.DecimalField(_('labor rate'), max_digits=8, decimal_places=2, blank=True, null=True)
+
+    class Meta:
+        db_table = 'service_providers'
+
+    def __str__(self):
+        return self.name or self.external_ref
+
+
+class ClaimParty(models.Model):
+    """A third-party claimant's contact keys, for spotting the same phone or address across claims.
+
+    Only one-way hashes are stored (common/fraud_features_v2.contact_key), never the phone or
+    address themselves: matching needs equality, not the values.
+    """
+
+    external_ref = models.CharField(_('claimant reference'), max_length=40, unique=True)
+    phone_key = models.CharField(_('phone key'), max_length=64, blank=True, db_index=True)
+    address_key = models.CharField(_('address key'), max_length=64, blank=True, db_index=True)
+
+    class Meta:
+        db_table = 'claim_parties'
+
+
+class EstimateLine(models.Model):
+    """One line of a repair estimate for damage to the insured vehicle."""
+
+    claim = models.ForeignKey(Claim, on_delete=models.CASCADE, related_name='estimate_lines')
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
+    zone = models.CharField(_('zone'), max_length=20, blank=True)
+    operation = models.CharField(_('operation'), max_length=20, blank=True)
+    part_name = models.CharField(_('part'), max_length=80, blank=True)
+    body_labor_hours = models.DecimalField(_('body labor hours'), max_digits=6, decimal_places=2, default=0)
+    labor_rate = models.DecimalField(_('labor rate'), max_digits=8, decimal_places=2, blank=True, null=True)
+    line_amount = models.DecimalField(_('line amount'), max_digits=12, decimal_places=2, default=0)
+    is_supplement = models.BooleanField(_('supplement'), default=False)
+    written_date = models.DateField(_('written'), blank=True, null=True)
+
+    class Meta:
+        db_table = 'estimate_lines'
+        ordering = ['claim', 'pk']
+
+
+class MedicalBill(models.Model):
+    """One medical bill on an injury claim."""
+
+    claim = models.ForeignKey(Claim, on_delete=models.CASCADE, related_name='medical_bills')
+    external_ref = models.CharField(_('external reference'), max_length=40, unique=True, blank=True, null=True)
+    claimant_ref = models.CharField(_('claimant'), max_length=40, blank=True, db_index=True)
+    provider_ref = models.CharField(_('provider'), max_length=40, blank=True, db_index=True)
+    service_date = models.DateField(_('service date'), blank=True, null=True)
+    service_code = models.CharField(_('service code'), max_length=20, blank=True)
+    billed_amount = models.DecimalField(_('billed amount'), max_digits=12, decimal_places=2, default=0)
+    allowed_amount = models.DecimalField(_('allowed amount'), max_digits=12, decimal_places=2, blank=True, null=True)
+
+    class Meta:
+        db_table = 'medical_bills'
+        ordering = ['claim', 'pk']
 
 
 class ClaimAssignmentConfig(models.Model):

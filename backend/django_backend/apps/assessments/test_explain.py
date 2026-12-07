@@ -89,5 +89,14 @@ class RepairAndTotalLossTests(SimpleTestCase):
 
     def test_full_explanation_has_one_summary_per_score(self):
         result = explain_assessment(_claim(), {'cost': 50000, 'breakdown': {}}, {'score': 10}, {'probability': 5})
-        self.assertEqual(set(result), {'summary', 'fraud', 'repair_cost', 'total_loss'})
+        self.assertEqual(set(result), {'summary', 'fraud', 'fraud_model', 'repair_cost', 'total_loss'})
         self.assertTrue(result['summary'].startswith('Fraud score 10 of 100'))
+
+    def test_explanation_names_the_fraud_model_that_scored(self):
+        fraud = {'score': 40, 'model': 'lumora_fraud_v2', 'stage': 'documents', 'heuristic_version': 'v1'}
+        info = explain_assessment(_claim(), {'cost': 5000, 'breakdown': {}}, fraud, {'probability': 5})['fraud_model']
+        self.assertEqual(info['label'], 'US fraud model v2 (documents stage)')
+        self.assertEqual(info['rules_version'], 'v1')
+        v1 = explain_assessment(_claim(), {'cost': 5000, 'breakdown': {}}, {'score': 40, 'model': 'lumora_fraud'},
+                                {'probability': 5})['fraud_model']
+        self.assertEqual(v1['label'], 'US fraud model v1')

@@ -16,6 +16,9 @@ _MODEL_FILES = {
     "fraud_oracle_fraud": "fraud_oracle_fraud.joblib",
     # US claim fraud model trained on Lumora (backend/ml/lumora/train_fraud_model.py --promote).
     "lumora_fraud": "lumora_fraud.joblib",
+    # US claim fraud model v2, one file per stage (backend/ml/lumora/train_fraud_model_v2.py --promote).
+    "lumora_fraud_v2_early": "lumora_fraud_v2_early.joblib",
+    "lumora_fraud_v2_documents": "lumora_fraud_v2_documents.joblib",
     # US repair-cost model trained on Lumora (backend/ml/lumora/train_repair_cost_model.py --promote).
     "lumora_repair_cost": "lumora_repair_cost.joblib",
 }
@@ -427,6 +430,36 @@ _LUMORA_LABELS = {
     "fault_indicator": ("Fault", "{}"),
     "segment": ("Vehicle segment", "{}"),
     "declared_usage": ("Declared usage", "{}"),
+    # Fraud model v2 (common/fraud_features_v2.py)
+    "prior_claims_attorney": ("Earlier claims with this attorney", "{:,.0f}"),
+    "prior_claims_repair_vendor": ("Earlier claims at this repair shop", "{:,.0f}"),
+    "prior_claims_tp_vin": ("Earlier claims involving the other vehicle", "{:,.0f}"),
+    "prior_claims_claimant": ("Earlier claims by this third-party claimant", "{:,.0f}"),
+    "prior_claims_claimant_phone": ("Earlier claims sharing the claimant's phone", "{:,.0f}"),
+    "prior_claims_claimant_address": ("Earlier claims sharing the claimant's address", "{:,.0f}"),
+    "prior_claims_medical_provider": ("Earlier claims at this medical provider", "{:,.0f}"),
+    "vendor_min_age_days": ("Days the repair shop has been in business", "{:,.0f}"),
+    "vendor_max_labor_rate": ("Repair shop labor rate", "${:,.0f}/h"),
+    "vendor_any_non_drp": ("Repair shop outside the direct-repair network", "yes/no"),
+    "address_households": ("Households at the policyholder's address", "{:,.0f}"),
+    "phone_households": ("Households sharing the policyholder's phone", "{:,.0f}"),
+    "phone_out_of_state": ("Phone area code from another state", "yes/no"),
+    "tow_storage": ("Tow and storage", "${:,.0f}"),
+    "est_lines": ("Estimate lines", "{:,.0f}"),
+    "est_total": ("Estimate total", "${:,.0f}"),
+    "est_supplement_amount": ("Estimate supplements", "${:,.0f}"),
+    "est_supplement_share": ("Share of estimate added as supplements", "{:.0%}"),
+    "est_replace_share": ("Share of estimate lines replaced, not repaired", "{:.0%}"),
+    "est_body_hours": ("Body labor hours", "{:,.1f}"),
+    "est_zones": ("Damage zones on the estimate", "{:,.0f}"),
+    "est_max_labor_rate": ("Estimate labor rate", "${:,.0f}/h"),
+    "med_bills": ("Medical bills", "{:,.0f}"),
+    "med_billed": ("Medical billed", "${:,.0f}"),
+    "med_chiro_pt_share": ("Share of bills for chiropractic or physical therapy", "{:.0%}"),
+    "med_mri": ("MRI billed", "yes/no"),
+    "med_providers": ("Medical providers", "{:,.0f}"),
+    "med_days_to_first": ("Days from loss to first treatment", "{:,.0f}"),
+    "med_span_days": ("Days of treatment", "{:,.0f}"),
 }
 
 
@@ -460,7 +493,6 @@ def lumora_score_scale(probability, scale):
 
 def score_lumora_fraud(features):
     """Score one claim's fraud inputs (a one-row frame from apps.assessments.fraud_input)."""
-    import numpy as np
     artifact = load_models()["lumora_fraud"]
     if artifact is None:
         raise MLModelUnavailable(_unavailable_model_message(
@@ -471,6 +503,40 @@ def score_lumora_fraud(features):
         raise MLModelUnavailable(
             f"The fraud model was trained on feature set {artifact.get('feature_set')}, but the app builds "
             f"{FEATURE_SET_VERSION}. Retrain it with train_fraud_model.py --promote.")
+    return _score_lumora_artifact(artifact, features, "lumora_fraud")
+
+
+def lumora_fraud_v2_artifact(stage):
+    """The installed v2 model for `stage` ('early' or 'documents'), or None."""
+    return load_models().get(f"lumora_fraud_v2_{stage}")
+
+
+def lumora_fraud_v2_available():
+    """v2 scores app claims only when both stages are installed, so a claim never mixes versions."""
+    from common.fraud_features_v2 import FEATURE_SET_VERSION, STAGES
+    artifacts = [lumora_fraud_v2_artifact(stage) for stage in STAGES]
+    return all(a is not None and a.get("feature_set") == FEATURE_SET_VERSION for a in artifacts)
+
+
+def score_lumora_fraud_v2(features, stage):
+    """Score one claim's v2 inputs (a one-row frame from apps.assessments.fraud_input_v2) at `stage`."""
+    artifact = lumora_fraud_v2_artifact(stage)
+    if artifact is None:
+        raise MLModelUnavailable(_unavailable_model_message(
+            f"lumora_fraud_v2_{stage}",
+            "The US fraud model v2 is not installed. Run backend/ml/lumora/train_fraud_model_v2.py with --promote."))
+    from common.fraud_features_v2 import FEATURE_SET_VERSION
+    if artifact.get("feature_set") != FEATURE_SET_VERSION:
+        raise MLModelUnavailable(
+            f"The fraud model v2 was trained on feature set {artifact.get('feature_set')}, but the app builds "
+            f"{FEATURE_SET_VERSION}. Retrain it with train_fraud_model_v2.py --promote.")
+    result = _score_lumora_artifact(artifact, features, "lumora_fraud_v2")
+    result["stage"] = stage
+    return result
+
+
+def _score_lumora_artifact(artifact, features, model_name):
+    import numpy as np
     model, columns, scale = artifact["model"], artifact["features"], artifact["score_scale"]
     try:
         frame = features[columns]
@@ -505,7 +571,7 @@ def score_lumora_fraud(features):
     reasons.sort(key=lambda reason: reason["points"], reverse=True)
     result = _fraud_result(score, scale["high_score"], reasons[:_MAX_REASONS])
     result.update({
-        "model": "lumora_fraud",
+        "model": model_name,
         "fraud_probability": round(probability * 100, 2),
         "feature_set": artifact.get("feature_set"),
         "training_label": artifact.get("label"),
@@ -602,6 +668,13 @@ def get_model_status():
         "lumora_fraud_model": None if models["lumora_fraud"] is None else {
             key: models["lumora_fraud"].get(key)
             for key in ("feature_set", "label", "trained_at", "score_scale", "metrics")
+        },
+        "lumora_fraud_v2_model": {
+            stage: None if models[f"lumora_fraud_v2_{stage}"] is None else {
+                key: models[f"lumora_fraud_v2_{stage}"].get(key)
+                for key in ("feature_set", "stage", "label", "trained_at", "score_scale", "metrics")
+            }
+            for stage in ("early", "documents")
         },
         "lumora_repair_cost_model": None if models["lumora_repair_cost"] is None else {
             key: models["lumora_repair_cost"].get(key) for key in ("feature_set", "trained_at", "metrics")

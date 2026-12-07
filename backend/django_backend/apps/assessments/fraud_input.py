@@ -80,7 +80,8 @@ def _raw_lines(claims):
     rows = [
         {'claim_id': line.claim_id, 'coverage': line.coverage, 'claimant_id': line.claimant_ref or None,
          'loss_amount': float(line.loss_amount), 'acv': float(line.acv) if line.acv is not None else None,
-         'rental_days': line.rental_days, 'attorney_retained_date': line.attorney_retained_date}
+         'rental_days': line.rental_days, 'attorney_retained_date': line.attorney_retained_date,
+         'tow_storage_amount': float(line.tow_storage_amount or 0)}
         for line in ClaimFeature.objects.filter(claim__in=[c.pk for c in claims])
     ]
     with_lines = {row['claim_id'] for row in rows}
@@ -90,9 +91,10 @@ def _raw_lines(claims):
             rows.append({
                 'claim_id': claim.pk, 'coverage': 'COLL' if claim.incident_type == 'collision' else 'COMP',
                 'claimant_id': f'customer-{claim.customer_id}', 'loss_amount': float(claim.claim_amount or 0),
-                'acv': None, 'rental_days': None, 'attorney_retained_date': None,
+                'acv': None, 'rental_days': None, 'attorney_retained_date': None, 'tow_storage_amount': 0.0,
             })
-    return pd.DataFrame(rows, columns=RAW_LINE_COLUMNS)
+    # Tow and storage is a fraud model v2 input; v1 ignores the extra column.
+    return pd.DataFrame(rows, columns=[*RAW_LINE_COLUMNS, 'tow_storage_amount'])
 
 
 def fraud_features_for_claims(claims):
@@ -102,13 +104,17 @@ def fraud_features_for_claims(claims):
     return build_features(raw, _raw_lines(claims))
 
 
-def fraud_features_for_claim(claim):
-    """Model inputs for one claim, counting the customer's and vehicle's earlier claims as history."""
+def earlier_claims(claim):
+    """The customer's and vehicle's claims with an earlier loss (ties broken by pk), as in training."""
     loss = _loss_datetime(claim)
-    earlier = [
+    return [
         other for other in Claim.objects.filter(Q(customer_id=claim.customer_id) | Q(vehicle_id=claim.vehicle_id))
         .exclude(pk=claim.pk).filter(incident_date__lte=claim.incident_date)
         .select_related('policy', 'vehicle')
         if (_loss_datetime(other), other.pk) < (loss, claim.pk)
     ]
-    return fraud_features_for_claims([*earlier, claim]).loc[[claim.pk]]
+
+
+def fraud_features_for_claim(claim):
+    """Model inputs for one claim, counting the customer's and vehicle's earlier claims as history."""
+    return fraud_features_for_claims([*earlier_claims(claim), claim]).loc[[claim.pk]]

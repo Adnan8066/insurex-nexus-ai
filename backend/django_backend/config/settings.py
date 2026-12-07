@@ -2,6 +2,7 @@ import os
 import sys
 from pathlib import Path
 from datetime import timedelta
+from corsheaders.defaults import default_headers as default_cors_headers
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
@@ -287,6 +288,9 @@ CORS_ALLOWED_ORIGINS = [
     ).split(',')
     if origin.strip()
 ]
+# The claim form sends Idempotency-Key so a retried submission does not create a second claim;
+# browsers block the request unless the CORS preflight allows that header.
+CORS_ALLOW_HEADERS = (*default_cors_headers, 'idempotency-key')
 CORS_ALLOWED_ORIGIN_REGEXES = [
     origin.strip()
     for origin in os.environ.get('CORS_ALLOWED_ORIGIN_REGEXES', '').split(',')

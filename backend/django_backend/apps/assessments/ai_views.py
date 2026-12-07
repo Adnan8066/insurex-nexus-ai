@@ -225,7 +225,24 @@ def _model_fraud_result(claim):
     on this app's investigated Indian claims, then the dataset models. Rows seeded from the old
     CSV datasets keep the dataset models that match their columns."""
     if not (claim.ai_assessment or {}).get('source_data'):
-        from ml_service import lumora_fraud_available, score_lumora_fraud
+        from ml_service import (MLModelUnavailable, lumora_fraud_available, lumora_fraud_v2_artifact,
+                                lumora_fraud_v2_available, score_lumora_fraud, score_lumora_fraud_v2)
+        # Fraud model v2 (common/fraud_features_v2.py): the documents stage once the claim has an
+        # estimate or medical bills, the early stage before that. v1 if v2 is not installed or fails.
+        if lumora_fraud_v2_available():
+            from django.db import DatabaseError, transaction
+
+            from .fraud_input_v2 import fraud_v2_features_for_claim, stage_for_claim
+            try:
+                # A savepoint, so a database error here (for example the v2 tables not migrated
+                # yet) does not break the request's transaction for the v1 fallback below.
+                with transaction.atomic():
+                    stage = stage_for_claim(claim)
+                    features, stage = fraud_v2_features_for_claim(
+                        claim, lumora_fraud_v2_artifact(stage).get('area_states') or {}, stage)
+                return dict(score_lumora_fraud_v2(features, stage))
+            except (MLModelUnavailable, DatabaseError, ValueError, KeyError, TypeError):
+                logger.warning('Fraud model v2 could not score claim %s; using v1.', claim.pk, exc_info=True)
         if lumora_fraud_available():
             from .fraud_input import fraud_features_for_claim
             return dict(score_lumora_fraud(fraud_features_for_claim(claim)))

@@ -32,6 +32,8 @@ def write_json(path, payload):
 
 LUMORA_FRAUD_MIN_AUC = 0.70
 LUMORA_RANGE_COVERAGE = (0.60, 0.95)
+LUMORA_FRAUD_V2_FILES = ('lumora_fraud_v2_early.joblib', 'lumora_fraud_v2_documents.joblib',
+                         'lumora_fraud_v2_report.json')
 
 
 class Command(BaseCommand):
@@ -205,6 +207,12 @@ class Command(BaseCommand):
             'lumora_fraud.joblib', 'lumora_repair_cost.joblib',
         ]
         lumora_reports = [models_dir / 'lumora_fraud_report.json', models_dir / 'lumora_repair_cost_report.json']
+        # Fraud model v2 is optional: once any of its files is installed, all must be there and pass.
+        v2_files = [models_dir / name for name in LUMORA_FRAUD_V2_FILES]
+        v2_installed = any(path.exists() for path in v2_files)
+        if v2_installed:
+            required_artifacts += [path.name for path in v2_files if path.suffix == '.joblib']
+            lumora_reports.append(models_dir / 'lumora_fraud_v2_report.json')
         errors = []
         for path in (training_path, data_path, *lumora_reports):
             if not path.is_file():
@@ -245,7 +253,9 @@ class Command(BaseCommand):
         if not oracle_rows or float(oracle_selection.get('precision', 0)) <= oracle_rate / oracle_rows:
             errors.append('Fraud Oracle validation precision must exceed the dataset fraud rate.')
 
-        errors.extend(self.lumora_gate_errors(*lumora_reports))
+        errors.extend(self.lumora_gate_errors(*lumora_reports[:2]))
+        if v2_installed:
+            errors.extend(self.lumora_v2_gate_errors(models_dir / 'lumora_fraud_v2_report.json'))
 
         gate = {
             'validated_at': datetime.now(timezone.utc).isoformat(),
@@ -262,6 +272,8 @@ class Command(BaseCommand):
                 'lumora_repair_cost_beats_median_baseline': True,
                 'lumora_repair_range_coverage': list(LUMORA_RANGE_COVERAGE),
                 'lumora_feature_sets_match_app': True,
+                'lumora_fraud_v2_checked': v2_installed,
+                'lumora_fraud_v2_each_stage_beats_rules_and_v1_at_siu_capacity': True,
             },
         }
         write_json(models_dir / 'model_quality_gate.json', gate)
@@ -292,6 +304,30 @@ class Command(BaseCommand):
         }
         write_json(models_dir / 'mlops_manifest.json', manifest)
         self.stdout.write(self.style.SUCCESS('Model metrics passed the CI quality gates; manifest created.'))
+
+    @staticmethod
+    def lumora_v2_gate_errors(report_path):
+        """Fraud model v2: each stage must clear the v1 AUC floor and beat both the rules and v1 at SIU capacity."""
+        from common.fraud_features_v2 import FEATURE_SET_VERSION, STAGES
+
+        errors = []
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        if report.get('feature_set') != FEATURE_SET_VERSION:
+            errors.append(f'Lumora fraud v2 feature set {report.get("feature_set")} does not match the app ({FEATURE_SET_VERSION}).')
+        rules = float(report.get('rules', {}).get('at_capacity', {}).get('precision', 0))
+        v1 = float(report.get('v1', {}).get('at_capacity', {}).get('precision', 0))
+        for stage in STAGES:
+            block = report.get('stages', {}).get(stage, {})
+            auc = block.get('roc_auc')
+            if auc is None or not math.isfinite(float(auc)) or float(auc) < LUMORA_FRAUD_MIN_AUC:
+                errors.append(f'Lumora fraud v2 {stage} ROC-AUC must be at least {LUMORA_FRAUD_MIN_AUC} (got {auc}).')
+            precision = float(block.get('at_capacity', {}).get('precision', 0))
+            if precision <= max(rules, v1):
+                errors.append(f'Lumora fraud v2 {stage} precision at SIU capacity ({precision}) must beat the rules '
+                              f'({rules}) and v1 ({v1}).')
+            if not block.get('score_scale'):
+                errors.append(f'Lumora fraud v2 {stage} has no score scale.')
+        return errors
 
     @staticmethod
     def lumora_gate_errors(fraud_path, repair_path):

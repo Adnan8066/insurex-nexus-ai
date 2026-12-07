@@ -41,7 +41,7 @@ export function ScoreExplanation({ explanation, className }) {
     <Card className={className}>
       <CardHeader title="Why these scores" subtitle="What the AI saw in this claim, in plain language" />
       <CardContent className="p-6 space-y-5">
-        <Section icon={AlertTriangle} iconClass="bg-amber-100 text-amber-700" title="Triage priority (Heuristic v1)" summary={fraud.summary}>
+        <Section icon={AlertTriangle} iconClass="bg-amber-100 text-amber-700" title={`Triage priority · ${explanation.fraud_model?.label || "fraud model not recorded"}`} summary={fraud.summary}>
           {reasons.length > 0 && (
             <ul className="mt-2 space-y-1.5">
               {reasons.map((reason) => (

@@ -1,7 +1,9 @@
 """Import a Lumora book (synthetic US personal auto data) into the app database.
 
 Loads the tables a real carrier would have: customers, vehicles, policy terms, claims, the
-coverage features of each claim, and SIU investigation outcomes (as Claim.fraud_outcome).
+coverage features of each claim, SIU investigation outcomes (as Claim.fraud_outcome), and the
+inputs of fraud model v2: repair shops and other providers, third-party claimants' contact keys
+(one-way hashes, never the phone or address), repair estimate lines and medical bills.
 It never reads ground_truth/: that folder is the answer key for offline benchmarking only.
 
 One Policy is created per policy term and vehicle (the app's Policy links one vehicle).
@@ -27,7 +29,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.claims.models import Claim, ClaimFeature
+from apps.claims.models import Claim, ClaimFeature, ClaimParty, EstimateLine, MedicalBill, ServiceProvider
+from common.fraud_features_v2 import contact_key, customer_address_text
 from apps.customers.models import Customer
 from apps.policies.models import Policy, PolicyCoverage
 from apps.vehicles.models import Vehicle
@@ -42,6 +45,7 @@ INCIDENT_TYPES = {
     'THEFT': 'theft', 'VANDALISM': 'vandalism', 'WEATHER': 'hail',
 }
 CLAIM_STATUSES = {'OPEN': 'under_review', 'CLOSED': 'closed', 'DENIED': 'rejected'}
+V2_TABLES = ('service_providers', 'claim_persons', 'estimate_lines', 'medical_bills')
 SIU_OUTCOMES = {'CONFIRMED_FRAUD': 'fraud', 'CLEARED': 'genuine', 'INCONCLUSIVE': 'unclear'}
 
 
@@ -99,7 +103,8 @@ def read_table(data_dir, name):
     if parquet.exists():
         return pd.read_parquet(parquet)
     if csv.exists():
-        return pd.read_csv(csv, low_memory=False, dtype={'zip': str, 'garaging_zip': str, 'loss_zip': str})
+        return pd.read_csv(csv, low_memory=False, dtype={'zip': str, 'garaging_zip': str, 'loss_zip': str,
+                                                         'phone': str})
     raise CommandError(f'Missing table {name} (.parquet or .csv) in {data_dir}')
 
 
@@ -140,6 +145,13 @@ class Command(BaseCommand):
             'customers', 'vehicles', 'policy_terms', 'policy_vehicles', 'claims', 'claim_features',
             'siu_investigations',
         )}
+        # Fraud model v2 inputs. Older books may lack them: v2 then has less to go on, v1 is unaffected.
+        for name in V2_TABLES:
+            try:
+                tables[name] = read_table(data_dir, name)
+            except CommandError:
+                tables[name] = None
+                self.stdout.write(self.style.WARNING(f'No {name} table: skipping it (fraud model v2 input).'))
         if options['only_claimed']:
             tables = self._only_claimed(tables)
 
@@ -152,6 +164,14 @@ class Command(BaseCommand):
                 claims = self._claims(tables['claims'], tables['claim_features'], tables['siu_investigations'],
                                       users, vehicles, policies)
                 self._features(tables['claim_features'], claims)
+                if tables['service_providers'] is not None:
+                    self._providers(tables['service_providers'])
+                if tables['claim_persons'] is not None:
+                    self._parties(tables['claim_persons'], tables['claim_features'])
+                if tables['estimate_lines'] is not None:
+                    self._estimate_lines(tables['estimate_lines'], claims)
+                if tables['medical_bills'] is not None:
+                    self._medical_bills(tables['medical_bills'], claims)
                 if options['dry_run']:
                     raise _DryRun
         except _DryRun:
@@ -191,11 +211,12 @@ class Command(BaseCommand):
             email = clean(row.email)
             if not email or email in duplicated or email in taken:
                 email = f'{row.customer_id.lower()}@lumora.example'
-            address = ', '.join(part for part in (clean(row.address), clean(row.city)) if part)
             users.append(User(
                 username=row.customer_id.lower(), email=email, password=password, role=Role.CUSTOMER,
                 first_name=clean(row.first_name) or '', last_name=clean(row.last_name) or '',
-                phone=clean(row.phone) or '', address=f'{address}, {row.state} {clean(row.zip) or ""}'.strip(),
+                phone=clean(row.phone) or '',
+                # Same text the fraud model v2 household counts are trained on.
+                address=customer_address_text(clean(row.address), clean(row.city), row.state, clean(row.zip)),
                 date_joined=as_datetime(row.customer_since) or timezone.now(),
             ))
         User.objects.bulk_create(users, batch_size=BATCH)
@@ -385,6 +406,7 @@ class Command(BaseCommand):
             loss_subtype=clean(row.loss_subtype) or '', claimant_ref=clean(row.claimant_id) or '',
             claimant_role=clean(row.claimant_role) or '', injury_type=clean(row.injury_type) or '',
             attorney_ref=clean(row.attorney_id) or '', attorney_retained_date=as_date(row.attorney_retained_date),
+            repair_vendor_ref=clean(row.repair_vendor_id) or '', tp_vehicle_vin=clean(row.tp_vehicle_vin) or '',
             acv=money(row.acv), loss_amount=money(row.loss_amount) or 0,
             deductible_applied=money(row.deductible_applied) or 0, limit_applied=money(row.limit_applied),
             tow_storage_amount=money(row.tow_storage_amount) or 0, rental_days=as_int(row.rental_days),
@@ -394,3 +416,67 @@ class Command(BaseCommand):
         ) for row in new.itertuples(index=False)]
         ClaimFeature.objects.bulk_create(rows, batch_size=BATCH)
         self.counts['claim features'] = len(rows)
+        self._backfill_feature_parties(features[features.feature_id.isin(existing)])
+
+    def _backfill_feature_parties(self, features):
+        """Fill repair shop and other-vehicle VIN on lines imported before fraud model v2 needed them."""
+        features = features[features.repair_vendor_id.notna() | features.tp_vehicle_vin.notna()]
+        values = {row.feature_id: (clean(row.repair_vendor_id) or '', clean(row.tp_vehicle_vin) or '')
+                  for row in features.itertuples(index=False)}
+        refs, to_update = list(values), []
+        for start in range(0, len(refs), 500):
+            chunk = refs[start:start + 500]
+            for line in ClaimFeature.objects.filter(external_ref__in=chunk, repair_vendor_ref='', tp_vehicle_vin=''):
+                line.repair_vendor_ref, line.tp_vehicle_vin = values[line.external_ref]
+                to_update.append(line)
+        ClaimFeature.objects.bulk_update(to_update, ['repair_vendor_ref', 'tp_vehicle_vin'], batch_size=BATCH)
+        self.counts['lines backfilled'] = len(to_update)
+
+    # -- fraud model v2 inputs ------------------------------------------------------------------
+
+    def _providers(self, providers):
+        existing = {row[0] for row in lookup(ServiceProvider.objects, 'external_ref', providers.provider_id.tolist(), 'external_ref')}
+        rows = [ServiceProvider(
+            external_ref=row.provider_id, provider_type=clean(row.provider_type) or '', name=clean(row.name) or '',
+            state=clean(row.state) or '', established_date=as_date(row.established_date),
+            drp_flag=bool(clean(row.drp_flag)), labor_rate=money(row.labor_rate),
+        ) for row in providers.itertuples(index=False) if row.provider_id not in existing]
+        ServiceProvider.objects.bulk_create(rows, batch_size=BATCH)
+        self.counts['providers'] = len(rows)
+
+    def _parties(self, persons, features):
+        """Contact keys of third-party claimants on the imported claim lines (hashes only)."""
+        persons = persons[persons.person_id.isin(features.claimant_id)]
+        existing = {row[0] for row in lookup(ClaimParty.objects, 'external_ref', persons.person_id.tolist(), 'external_ref')}
+        rows = [ClaimParty(
+            external_ref=row.person_id, phone_key=contact_key(clean(row.phone)) or '',
+            address_key=contact_key(customer_address_text(clean(row.address), clean(row.city), clean(row.state),
+                                                          clean(row.zip))) or '',
+        ) for row in persons.itertuples(index=False) if row.person_id not in existing]
+        ClaimParty.objects.bulk_create(rows, batch_size=BATCH)
+        self.counts['claim parties'] = len(rows)
+
+    def _estimate_lines(self, lines, claim_ids):
+        lines = lines[lines.claim_id.isin(claim_ids)]
+        existing = {row[0] for row in lookup(EstimateLine.objects, 'external_ref', lines.estimate_line_id.tolist(), 'external_ref')}
+        rows = [EstimateLine(
+            external_ref=row.estimate_line_id, claim_id=claim_ids[row.claim_id], zone=clean(row.zone) or '',
+            operation=clean(row.operation) or '', part_name=(clean(row.part_name) or '')[:80],
+            body_labor_hours=money(row.body_labor_hours) or 0, labor_rate=money(row.labor_rate),
+            line_amount=money(row.line_amount) or 0, is_supplement=bool(clean(row.is_supplement)),
+            written_date=as_date(row.written_date),
+        ) for row in lines.itertuples(index=False) if row.estimate_line_id not in existing]
+        EstimateLine.objects.bulk_create(rows, batch_size=BATCH)
+        self.counts['estimate lines'] = len(rows)
+
+    def _medical_bills(self, bills, claim_ids):
+        bills = bills[bills.claim_id.isin(claim_ids)]
+        existing = {row[0] for row in lookup(MedicalBill.objects, 'external_ref', bills.bill_id.tolist(), 'external_ref')}
+        rows = [MedicalBill(
+            external_ref=row.bill_id, claim_id=claim_ids[row.claim_id], claimant_ref=clean(row.claimant_id) or '',
+            provider_ref=clean(row.provider_id) or '', service_date=as_date(row.service_date),
+            service_code=clean(row.service_code) or '', billed_amount=money(row.billed_amount) or 0,
+            allowed_amount=money(row.allowed_amount),
+        ) for row in bills.itertuples(index=False) if row.bill_id not in existing]
+        MedicalBill.objects.bulk_create(rows, batch_size=BATCH)
+        self.counts['medical bills'] = len(rows)

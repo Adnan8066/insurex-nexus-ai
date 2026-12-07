@@ -127,6 +127,7 @@ export function AIAssessment() {
   }, [selectedClaimId, claims, assessments, loading])
 
   const handleSelectClaim = (id) => {
+    setError(null)
     setSelectedClaimId(id)
     setSearchParams({ claim: id })
   }
@@ -134,6 +135,8 @@ export function AIAssessment() {
   const triggerReAnalysis = async () => {
     if (!selectedClaimId) return
     setAnalyzing(true)
+    // A new run replaces the outcome of the last one, so an old error must not linger.
+    setError(null)
     try {
       await assessmentService.assessClaim({ claim_id: Number(selectedClaimId) })
       const assessmentsRes = await assessmentService.getAssessments()
@@ -147,6 +150,9 @@ export function AIAssessment() {
 
   const predictedRepairCost = Number(assessment?.predicted_repair_cost) || 0
   const fraudRiskScore = Number(assessment?.fraud_risk_score) || 0
+  // Which fraud model scored the claim (stored since fraud model v2); older assessments lack it.
+  const fraudModel = assessment?.explanation?.fraud_model
+  const rulesVersion = assessment?.triage_heuristic_version || fraudModel?.rules_version
   const fraudRisk = RISK_BADGE[fraudRiskLevel(fraudRiskScore)]
   const totalLossProbability = Number(assessment?.total_loss_probability) || 0
   // Cut-off chosen when the model was trained (older API responses fall back to 50%).
@@ -273,7 +279,7 @@ export function AIAssessment() {
             <Card className="border-t-4 border-t-amber-500 shadow-sm">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between text-gray-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score (Heuristic v1)</span>
+                  <span className="text-xs font-bold uppercase tracking-wider" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score</span>
                   <AlertTriangle className="w-4 h-4 text-amber-500" />
                 </div>
                 <div className="flex items-baseline gap-2">
@@ -292,6 +298,10 @@ export function AIAssessment() {
                     )}
                     style={{ width: `${Math.min(fraudRiskScore, 100)}%` }}
                   />
+                </div>
+                <div className="mt-2 text-xs text-gray-600">
+                  {fraudModel?.label || 'Fraud model not recorded: re-run inference'}
+                  {rulesVersion ? ` + red-flag rules ${rulesVersion}` : ''}
                 </div>
               </CardContent>
             </Card>

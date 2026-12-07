@@ -385,7 +385,7 @@ export function FraudDashboard() {
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-xs font-semibold text-gray-500 uppercase block" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score (Heuristic v1)</span>
+                <span className="text-xs font-semibold text-gray-500 uppercase block" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score</span>
                 <span className="text-3xl font-black text-red-600">
                   {Math.round(Number(selectedAlert.risk_score) || 0)}%
                 </span>

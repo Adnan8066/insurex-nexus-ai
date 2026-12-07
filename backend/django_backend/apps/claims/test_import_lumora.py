@@ -42,6 +42,14 @@ FEATURE = dict(loss_subtype='COLLISION', claimant_id='CLT1', claimant_role='INSU
                subrogation_potential=False, subrogation_status='', subrogation_recovery=0, status='CLOSED_PAID',
                open_date='2025-01-20', close_date='2025-02-10')
 
+PROVIDER = dict(name='Provider', metro='DALLAS', state='TX', city='Dallas', address='5 Shop Rd', zip='75202',
+                phone='(214) 555-0150', tax_id='1', bank_account_token='BA1', drp_flag=True, labor_rate='')
+PERSON = dict(first_name='X', middle_name='', last_name='Y', gender='M', date_of_birth='1990-01-01',
+              phone='(469) 555-0123', zip='75210', city='Dallas', state='TX')
+ESTIMATE = dict(feature_id='FEA1', claim_id='CLM1', part_name='Bumper', part_type='OEM', quantity=1,
+                refinish_hours=0, labor_rate=72, paint_rate=60, sublet_vendor_id='', written_date='2025-01-22')
+BILL = dict(provider_id='PTY2', service_desc='', diagnosis_group='SPRAIN_STRAIN_NECK', units=1)
+
 
 def write_book(folder):
     tables = {
@@ -57,11 +65,45 @@ def write_book(folder):
                  earned_premium=1000)
             for vehicle in ('VEH1', 'VEH2')
         ],
-        'claims': [CLAIM],
+        # CLM2 comes later and shares CLM1's repair shop, attorney, medical provider and claimant phone.
+        'claims': [CLAIM, dict(CLAIM, claim_id='CLM2', claim_number='LMC-2025-00000002', vehicle_id='VEH2',
+                               loss_datetime='2025-03-01 10:00:00', report_datetime='2025-03-02 09:00:00',
+                               loss_cause='AF_MULTI', vehicles_involved=2)],
         'claim_features': [dict(FEATURE, feature_id='FEA1', claim_id='CLM1', coverage='COLL', loss_amount=8000,
-                                paid_amount=7500),
+                                paid_amount=7500, repair_vendor_id='PTY1', tow_storage_amount=350),
                            dict(FEATURE, feature_id='FEA2', claim_id='CLM1', coverage='PIP', loss_amount=1000,
-                                acv='', paid_amount=1000, injury_type='SPRAIN_STRAIN_NECK')],
+                                acv='', paid_amount=1000, injury_type='SPRAIN_STRAIN_NECK', attorney_id='PTY3',
+                                attorney_retained_date='2025-01-25'),
+                           dict(FEATURE, feature_id='FEA3', claim_id='CLM2', coverage='COLL', loss_amount=4000,
+                                paid_amount=3500, claimant_id='INS-CUS1', repair_vendor_id='PTY1'),
+                           dict(FEATURE, feature_id='FEA4', claim_id='CLM2', coverage='BI', loss_amount=6000, acv='',
+                                paid_amount=6000, claimant_id='CLT2', claimant_role='THIRD_PARTY_DRIVER',
+                                injury_type='SPRAIN_STRAIN_NECK', tp_vehicle_vin='2T1BURHE0JC000002',
+                                attorney_id='PTY3', attorney_retained_date='2025-03-05')],
+        'service_providers': [
+            dict(PROVIDER, provider_id='PTY1', provider_type='BODY_SHOP', drp_flag=False, labor_rate=72,
+                 established_date='2024-12-01'),
+            dict(PROVIDER, provider_id='PTY2', provider_type='CHIRO', established_date='2010-01-01'),
+            dict(PROVIDER, provider_id='PTY3', provider_type='ATTORNEY', established_date='2000-01-01'),
+        ],
+        # The two claimants share a phone number.
+        'claim_persons': [dict(PERSON, person_id='CLT1', address='3 Elm St'),
+                          dict(PERSON, person_id='CLT2', address='4 Oak Ave')],
+        'estimate_lines': [
+            dict(ESTIMATE, estimate_line_id=f'EST{n}', line_no=n, zone=zone, operation=operation,
+                 body_labor_hours=hours, part_amount=amount, line_amount=amount, is_supplement=supplement)
+            for n, zone, operation, hours, amount, supplement in (
+                (1, 'FRONT', 'REPLACE', 3.0, 1500.0, False), (2, 'FRONT', 'REPAIR', 2.0, 500.0, False),
+                (3, 'REAR', 'REPLACE', 1.5, 1000.0, True))
+        ],
+        'medical_bills': [
+            dict(BILL, bill_id=bill, feature_id=feature, claim_id=claim, claimant_id=claimant, service_date=date,
+                 service_code=code, billed_amount=amount, allowed_amount=amount)
+            for bill, feature, claim, claimant, date, code, amount in (
+                ('MBL1', 'FEA2', 'CLM1', 'CLT1', '2025-01-07', 'CHIRO', 300.0),
+                ('MBL2', 'FEA2', 'CLM1', 'CLT1', '2025-02-07', 'MRI', 1200.0),
+                ('MBL3', 'FEA4', 'CLM2', 'CLT2', '2025-03-04', 'PT', 250.0))
+        ],
         'siu_investigations': [dict(investigation_id='SIU1', claim_id='CLM1', referral_date='2025-01-21',
                                     referral_source='RULES', investigator_id='EMP2', outcome='CONFIRMED_FRAUD',
                                     closed_date='2025-02-01')],
@@ -168,7 +210,9 @@ class LumoraFraudScoringTests(TestCase):
         with tempfile.TemporaryDirectory() as folder:
             write_book(folder)
             call_command('import_lumora', '--dir', folder, stdout=StringIO())
-        result = detect_fraud_internal(Claim.objects.get(external_ref='CLM1'))
+        from unittest import mock
+        with mock.patch('ml_service.lumora_fraud_v2_available', return_value=False):  # v1 path
+            result = detect_fraud_internal(Claim.objects.get(external_ref='CLM1'))
 
         self.assertEqual(result['model'], 'lumora_fraud')
         self.assertTrue(0 <= result['model_score'] <= 100)

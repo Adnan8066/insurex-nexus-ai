@@ -755,7 +755,7 @@ export function ClaimDetails() {
                         <div className="text-2xl font-bold text-blue-900 mt-1">{formatCurrency(claim.aiAssessment.predictedRepairCost)}</div>
                       </div>
                       <div className="p-4 bg-amber-50/70 border border-amber-100 rounded-xl">
-                        <span className="text-xs font-semibold text-amber-700 uppercase" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score (Heuristic v1)</span>
+                        <span className="text-xs font-semibold text-amber-700 uppercase" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score</span>
                         <div className="text-2xl font-bold text-amber-800 mt-1">{claim.aiAssessment.fraudRiskScore}%</div>
                       </div>
                       <div className="p-4 bg-purple-50/70 border border-purple-100 rounded-xl">

@@ -251,6 +251,28 @@ def explain_assessment(claim, predicted_cost, fraud_score, total_loss):
     return {
         'summary': ' '.join(part['summary'] for part in (fraud, cost, loss)),
         'fraud': fraud,
+        'fraud_model': fraud_model_info(fraud_score),
         'repair_cost': cost,
         'total_loss': loss,
+    }
+
+
+_FRAUD_MODEL_LABELS = {
+    'lumora_fraud_v2': 'US fraud model v2',
+    'lumora_fraud': 'US fraud model v1',
+    'vehicle_fraud': 'Vehicle fraud model',
+}
+_FRAUD_STAGE_LABELS = {'early': 'early stage', 'documents': 'documents stage'}
+
+
+def fraud_model_info(fraud_score):
+    """Which fraud model scored the claim, for display: the triage rules version alone does not say."""
+    model = fraud_score.get('model') or ''
+    stage = fraud_score.get('stage') or ''
+    label = _FRAUD_MODEL_LABELS.get(model, 'Dataset fraud model' if model else 'Fraud model')
+    if stage:
+        label += f" ({_FRAUD_STAGE_LABELS.get(stage, stage)})"
+    return {
+        'model': model, 'stage': stage, 'feature_set': fraud_score.get('feature_set') or '',
+        'rules_version': fraud_score.get('heuristic_version') or '', 'label': label,
     }
