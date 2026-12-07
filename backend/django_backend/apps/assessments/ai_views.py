@@ -12,7 +12,7 @@ from time import perf_counter
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
-from apps.claims.models import Claim
+from apps.claims.models import Claim, IncidentSeverity
 from .models import ClaimAssessment, AgentOutput, DecisionFlow, AssessmentType, AssessmentStatus
 from .serializers import ClaimAssessmentSerializer, DecisionFlowSerializer
 from ml_service import (
@@ -181,15 +181,23 @@ def _sync_fraud_alert(claim, assessment):
 
 
 def predict_repair_cost_internal(claim):
-    """App claims use the US repair-cost model trained on Lumora when it is installed. Without
-    it they get the rule-based US estimate (repair_estimate.py); the dataset repair-cost model
-    is used for rows imported from a dataset, and for app vehicles with no purchase price."""
+    """Price reported collision damage when available, otherwise use the existing model fallbacks."""
+    from .repair_estimate import RepairEstimateUnavailable, estimate_repair_cost, estimate_reported_damage
+
     if not (claim.ai_assessment or {}).get('source_data'):
+        if claim.incident_severity != IncidentSeverity.TOTAL_LOSS:
+            estimate = estimate_reported_damage(claim)
+            if estimate and estimate['total'] is not None:
+                return {
+                    'cost': estimate['total'],
+                    'breakdown': {'method': 'reported_vehicle_damage', 'line_items': estimate['line_items']},
+                    'time_estimate': None,
+                    'comparable_count': None,
+                }
         from ml_service import lumora_repair_cost_available, predict_repair_cost_lumora
         if lumora_repair_cost_available():
             from .repair_input import repair_features_for_claim
             return predict_repair_cost_lumora(repair_features_for_claim(claim))
-        from .repair_estimate import RepairEstimateUnavailable, estimate_repair_cost
         try:
             return estimate_repair_cost(claim)
         except RepairEstimateUnavailable:

@@ -15,6 +15,7 @@ import { useAuth } from '../../context/useAuth'
 import { Card, CardContent } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/forms/FormFields'
+import { VehicleDamageFields, VehicleDamageSummary } from '../../components/claims/VehicleDamage'
 import {
   FAULT_OPTIONS, INCIDENT_SEVERITIES, INCIDENT_TYPES, LOSS_LOCATION_TYPES, POLICY_TYPES, REPORT_CHANNELS,
   REPORTED_BY_OPTIONS, US_STATES, labelFor,
@@ -43,6 +44,7 @@ const FIELD_LABELS = {
   incident_time: 'Incident time',
   incident_type: 'Incident type',
   incident_severity: 'Severity',
+  vehicle_damage: 'Vehicle damage',
   location: 'Location',
   number_of_vehicles: 'Vehicles involved',
   claim_amount: 'Claim amount',
@@ -51,6 +53,9 @@ const FIELD_LABELS = {
 
 // Turn a DRF error response into one readable sentence.
 function describeSubmitError(err) {
+  if (!err.response && ['ECONNABORTED', 'ETIMEDOUT'].includes(err.code)) {
+    return 'The claims service took too long to respond. Select Submit claim again to check the same submission.'
+  }
   if (!err.response) return 'Could not reach the claims service. Check your connection and try again.'
   const data = err.response.data
   if (typeof data?.detail === 'string' && data.detail) return data.detail
@@ -103,6 +108,7 @@ export function SubmitClaim() {
     incidentTime: localNowTime(),
     incidentType: 'collision',
     incidentSeverity: 'moderate',
+    vehicleDamage: {},
     location: '',
     numberOfVehicles: 1,
     injuries: false,
@@ -179,6 +185,7 @@ export function SubmitClaim() {
       setFormData((prev) => ({
         ...prev,
         vehicleId: value,
+        ...(prev.vehicleId !== value ? { vehicleDamage: {} } : {}),
         ...(selectedVehicle?.policy ? { policyId: String(selectedVehicle.policy) } : {}),
       }))
       return
@@ -193,6 +200,7 @@ export function SubmitClaim() {
         customerId: value,
         policyId: firstPolicy ? String(firstPolicy.id) : '',
         vehicleId: firstVehicle ? String(firstVehicle.id) : '',
+        vehicleDamage: {},
       }))
       return
     }
@@ -202,17 +210,35 @@ export function SubmitClaim() {
       const compatibleVehicle = selectedVehicle?.policy && String(selectedVehicle.policy) !== selectedPolicyId
         ? customerVehicles.find((vehicle) => !vehicle.policy || String(vehicle.policy) === selectedPolicyId)
         : selectedVehicle
+      const vehicleId = compatibleVehicle ? String(compatibleVehicle.id) : ''
       setFormData((prev) => ({
         ...prev,
         policyId: value,
-        ...(compatibleVehicle ? { vehicleId: String(compatibleVehicle.id) } : { vehicleId: '' }),
+        vehicleId,
+        ...(prev.vehicleId !== vehicleId ? { vehicleDamage: {} } : {}),
       }))
       return
     }
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
+      ...(name === 'incidentType' && value !== 'collision' ? { vehicleDamage: {} } : {}),
     }))
+  }
+
+  const toggleDamagePart = (part) => {
+    setError('')
+    setFormData((prev) => {
+      const vehicleDamage = { ...prev.vehicleDamage }
+      if (Object.hasOwn(vehicleDamage, part)) delete vehicleDamage[part]
+      else vehicleDamage[part] = ''
+      return { ...prev, vehicleDamage }
+    })
+  }
+
+  const changePartSeverity = (part, severity) => {
+    setError('')
+    setFormData((prev) => ({ ...prev, vehicleDamage: { ...prev.vehicleDamage, [part]: severity } }))
   }
 
   const buildPayload = () => ({
@@ -222,6 +248,7 @@ export function SubmitClaim() {
     incident_time: formData.incidentTime,
     incident_type: formData.incidentType,
     incident_severity: formData.incidentSeverity,
+    ...(formData.incidentType === 'collision' ? { vehicle_damage: formData.vehicleDamage } : {}),
     location: formData.location,
     number_of_vehicles: Number(formData.numberOfVehicles) || 1,
     injuries: formData.injuries,
@@ -277,6 +304,8 @@ export function SubmitClaim() {
         message = 'Enter the driver age in years, or leave it empty.'
       } else if (formData.odometer !== '' && Number(formData.odometer) < 0) {
         message = 'The odometer reading cannot be negative.'
+      } else if (formData.incidentType === 'collision' && Object.values(formData.vehicleDamage).includes('')) {
+        message = 'Choose a damage severity for each affected vehicle part before continuing.'
       }
     } else if (currentStep === 4) {
       if (!(Number(formData.claimAmount) > 0) || !formData.description.trim()) {
@@ -343,6 +372,11 @@ export function SubmitClaim() {
           Your claim number is <span className="font-mono font-bold text-gray-900">{successClaim.claim_number || successClaim.id}</span>. Keep it for your records.
         </p>
         <p className="text-gray-600 mb-4">A claims specialist will review it, and you&apos;ll get a notification each time it moves forward.</p>
+        {Object.keys(successClaim.vehicle_damage || {}).length > 0 && (
+          <div className="mb-4 text-left">
+            <VehicleDamageSummary damage={successClaim.vehicle_damage} estimate={successClaim.reported_damage_estimate} />
+          </div>
+        )}
         {uploadWarning && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert">{uploadWarning}</p>}
         <div className="flex flex-wrap justify-center gap-3">
           <Button variant="primary" onClick={() => navigate(`/claims/${successClaim.id}/tracking`)}>
@@ -604,6 +638,14 @@ export function SubmitClaim() {
               <div className="space-y-5">
                 <h2 className="text-lg font-bold text-gray-900 border-b pb-2">Step 3: Injuries, Damage & Reports</h2>
 
+                {formData.incidentType === 'collision' && (
+                  <VehicleDamageFields
+                    damage={formData.vehicleDamage}
+                    onTogglePart={toggleDamagePart}
+                    onChangeSeverity={changePartSeverity}
+                  />
+                )}
+
                 {/* Driver and vehicle */}
                 <div className="p-4 rounded-xl border border-gray-200 space-y-3">
                   <p className="font-semibold text-gray-900 text-sm">The driver and your vehicle</p>
@@ -860,6 +902,9 @@ export function SubmitClaim() {
                   <div><dt className="text-gray-500">What happened</dt><dd className="font-medium text-gray-900">{labelFor(INCIDENT_TYPES, formData.incidentType)} · {labelFor(INCIDENT_SEVERITIES, formData.incidentSeverity)}</dd></div>
                   <div><dt className="text-gray-500">Documents</dt><dd className="font-medium text-gray-900">{attachments.length ? `${attachments.length} file${attachments.length === 1 ? '' : 's'} attached` : 'None yet (you can add them later)'}</dd></div>
                 </dl>
+                {Object.keys(formData.vehicleDamage).length > 0 && (
+                  <div className="mt-3"><VehicleDamageSummary damage={formData.vehicleDamage} /></div>
+                )}
                 <p className="mt-3 text-xs text-gray-500">Need to change something? Use Previous to go back; your answers are kept.</p>
               </section>
             )}

@@ -8,6 +8,7 @@ from common.tasks import CELERY_INSTALLED, shared_task
 from .models import AssessmentStatus, ClaimAssessment
 
 logger = logging.getLogger(__name__)
+CLAIM_PUBLISH_TIMEOUT = 2
 
 
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, max_retries=3)
@@ -38,7 +39,19 @@ def enqueue_claim_scoring(claim_id):
         logger.warning('Celery is unavailable; skipping inline scoring for claim %s', claim_id)
         return 'skipped'
     try:
-        score_claim_async.delay(claim_id)
+        # This runs after commit but before the HTTP response. Results are read from the
+        # claim, so the publisher does not need to subscribe to Celery's result backend.
+        with score_claim_async.app.connection_for_write(
+            connect_timeout=CLAIM_PUBLISH_TIMEOUT,
+            transport_options={
+                'max_retries': 0,
+                'socket_connect_timeout': CLAIM_PUBLISH_TIMEOUT,
+                'socket_timeout': CLAIM_PUBLISH_TIMEOUT,
+            },
+        ) as connection:
+            score_claim_async.apply_async(
+                args=(claim_id,), connection=connection, ignore_result=True, retry=False,
+            )
         return 'queued'
     except Exception:
         logger.warning('Task queue unavailable; skipping inline scoring for claim %s', claim_id, exc_info=True)

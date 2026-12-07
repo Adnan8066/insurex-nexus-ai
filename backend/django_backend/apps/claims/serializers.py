@@ -4,7 +4,10 @@ from common.files import ProtectedFileFieldsMixin
 from common.uploads import validate_upload
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
-from .models import Claim, ClaimDocument, ClaimStatusHistory, ClaimTimeline, ClaimNote, ClaimStatus
+from .models import (
+    Claim, ClaimDocument, ClaimStatusHistory, ClaimTimeline, ClaimNote, ClaimStatus,
+    IncidentType, PartDamageSeverity, VehiclePart,
+)
 
 class ClaimDocumentSerializer(ProtectedFileFieldsMixin, serializers.ModelSerializer):
     uploaded_by_name = serializers.CharField(source='uploaded_by.get_full_name', read_only=True)
@@ -51,6 +54,8 @@ class ClaimSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.get_full_name', read_only=True)
     policy_number = serializers.CharField(source='policy.policy_number', read_only=True)
     vehicle_info = serializers.SerializerMethodField()
+    vehicle_damage = serializers.DictField(child=serializers.ChoiceField(choices=PartDamageSeverity.choices), read_only=True)
+    reported_damage_estimate = serializers.SerializerMethodField()
     assigned_adjuster_name = serializers.CharField(source='assigned_adjuster.get_full_name', read_only=True)
     assigned_investigator_name = serializers.CharField(source='assigned_investigator.get_full_name', read_only=True)
     assignment_history = serializers.SerializerMethodField()
@@ -69,6 +74,7 @@ class ClaimSerializer(serializers.ModelSerializer):
             'id', 'claim_number', 'customer', 'customer_email', 'customer_name',
             'policy', 'policy_number', 'vehicle', 'vehicle_info',
             'incident_date', 'incident_time', 'incident_type', 'incident_severity',
+            'vehicle_damage', 'reported_damage_estimate',
             'location', 'latitude', 'longitude', 'number_of_vehicles',
             'injuries', 'injury_details', 'property_damage', 'property_damage_details',
             'witnesses', 'witness_details', 'police_report', 'police_report_number',
@@ -125,6 +131,12 @@ class ClaimSerializer(serializers.ModelSerializer):
         return data
     
     @extend_schema_field(OpenApiTypes.OBJECT)
+    def get_reported_damage_estimate(self, obj):
+        from apps.assessments.repair_estimate import estimate_reported_damage
+
+        return estimate_reported_damage(obj)
+
+    @extend_schema_field(OpenApiTypes.OBJECT)
     def get_vehicle_info(self, obj):
         if obj.vehicle:
             return {
@@ -138,11 +150,14 @@ class ClaimSerializer(serializers.ModelSerializer):
         return None
 
 class ClaimCreateSerializer(serializers.ModelSerializer):
+    vehicle_damage = serializers.DictField(child=serializers.ChoiceField(choices=PartDamageSeverity.choices), required=False)
+
     class Meta:
         model = Claim
         fields = [
             'policy', 'vehicle', 'incident_date', 'incident_time',
             'incident_type', 'incident_severity', 'location', 'latitude', 'longitude',
+            'vehicle_damage',
             'number_of_vehicles', 'injuries', 'injury_details', 'property_damage',
             'property_damage_details', 'witnesses', 'witness_details', 'police_report',
             'police_report_number', 'claim_amount', 'estimated_repair_cost', 'description',
@@ -190,6 +205,8 @@ class ClaimCreateSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         from .fnol import default_fault, derive_loss_cause
         request_user = self.context['request'].user
+        if attrs.get('vehicle_damage') and attrs['incident_type'] != IncidentType.COLLISION:
+            raise serializers.ValidationError({'vehicle_damage': 'Report affected vehicle parts on collision claims only.'})
         # Who reported the loss and how: customers file online themselves; staff record a report
         # taken by phone or through an agent.
         if request_user.role == 'customer':
@@ -203,6 +220,11 @@ class ClaimCreateSerializer(serializers.ModelSerializer):
             attrs.get('incident_type'), attrs.get('number_of_vehicles'), attrs.get('fault_indicator'))
         attrs['reported_at'] = timezone.now()
         return self._validate_policy_and_vehicle(attrs)
+
+    def validate_vehicle_damage(self, value):
+        if value.keys() - set(VehiclePart.values):
+            raise serializers.ValidationError('Choose affected vehicle parts from the list.')
+        return value
 
     def _validate_policy_and_vehicle(self, attrs):
         policy = attrs.get('policy')

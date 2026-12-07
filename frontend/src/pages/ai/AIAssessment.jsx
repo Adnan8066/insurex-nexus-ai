@@ -23,6 +23,7 @@ import { Alert } from '../../components/ui/Alert'
 import { LoadingState } from '../../components/ui/LoadingSpinner'
 import { CHART_COLORS } from '../../components/charts/chartColors'
 import { ScoreExplanation } from '../../components/ai/ScoreExplanation'
+import { VehicleDamageSummary } from '../../components/claims/VehicleDamage'
 
 const PRIORITY_LABELS = {
   low: 'Low',
@@ -159,6 +160,7 @@ export function AIAssessment() {
   const totalLossThreshold = Number(assessment?.total_loss_threshold) || 50
   const claimAmount = Number(claim?.claim_amount) || 0
   const costBreakdown = assessment?.cost_breakdown || {}
+  const damageLines = costBreakdown.method === 'reported_vehicle_damage' ? costBreakdown.line_items : null
   const parts = Number(costBreakdown.parts || costBreakdown.parts_total || 0)
   const labor = Number(costBreakdown.labour || costBreakdown.labor || costBreakdown.labor_total || 0)
   const paint = Number(costBreakdown.paint || costBreakdown.paint_total || 0)
@@ -178,7 +180,7 @@ export function AIAssessment() {
   }
 
   const comparisonData = {
-    labels: ['Customer Estimate', 'AI Predicted Cost'],
+    labels: ['Customer Estimate', damageLines ? 'Reported Damage Estimate' : 'AI Predicted Cost'],
     datasets: [
       {
         label: 'Amount (USD)',
@@ -260,7 +262,7 @@ export function AIAssessment() {
             <Card className="border-t-4 border-t-primary shadow-sm">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between text-gray-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Predicted Repair Cost</span>
+                  <span className="text-xs font-bold uppercase tracking-wider">{damageLines ? 'Reported Damage Estimate' : 'Predicted Repair Cost'}</span>
                   <DollarSign className="w-4 h-4 text-primary" />
                 </div>
                 <div className="text-3xl font-extrabold text-gray-900">
@@ -385,7 +387,7 @@ export function AIAssessment() {
             {/* Cost Comparison */}
             <div className="lg:col-span-2">
               <ChartCard
-                title="Claim Estimate vs AI Prediction"
+                title={damageLines ? 'Claim Amount vs Reported Damage Estimate' : 'Claim Estimate vs AI Prediction'}
                 subtitle="Side-by-side cost reconciliation against customer filed amount"
               >
                 <BarChart data={comparisonData} height={280} />
@@ -394,14 +396,21 @@ export function AIAssessment() {
 
             {/* Cost Breakdown Doughnut */}
             <div>
-              <ChartCard
-                title="Predicted Cost Composition"
-                subtitle={hasCostSplit ? 'Parts and shop labor in the estimate' : 'Only a total cost is available for this claim'}
-              >
-                {hasCostSplit
-                  ? <DoughnutChart data={costData} height={280} />
-                  : <p className="text-sm text-gray-500 p-6">The model predicts a total repair cost only. A cost breakdown is not available.</p>}
-              </ChartCard>
+              {damageLines ? (
+                <VehicleDamageSummary
+                  damage={Object.fromEntries(damageLines.map(({ part, severity }) => [part, severity]))}
+                  estimate={{ total: predictedRepairCost, line_items: damageLines }}
+                />
+              ) : (
+                <ChartCard
+                  title="Predicted Cost Composition"
+                  subtitle={hasCostSplit ? 'Parts and shop labor in the estimate' : 'Only a total cost is available for this claim'}
+                >
+                  {hasCostSplit
+                    ? <DoughnutChart data={costData} height={280} />
+                    : <p className="text-sm text-gray-500 p-6">The model predicts a total repair cost only. A cost breakdown is not available.</p>}
+                </ChartCard>
+              )}
             </div>
           </div>
 

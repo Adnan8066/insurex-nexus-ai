@@ -34,6 +34,7 @@ import { Select } from '../../components/forms/FormFields'
 import { Alert } from '../../components/ui/Alert'
 import { LoadingState } from '../../components/ui/LoadingSpinner'
 import { ScoreExplanation } from '../../components/ai/ScoreExplanation'
+import { VehicleDamageSummary } from '../../components/claims/VehicleDamage'
 import { VehicleChecksPanel } from '../../components/investigations/VehicleChecksPanel'
 import { SettlementPanel } from '../../components/settlements/SettlementPanel'
 import { usePolling } from '../../hooks/usePolling'
@@ -58,6 +59,8 @@ const mapClaim = (c) => ({
   incidentTime: c.incident_time,
   incidentType: c.incident_type,
   incidentSeverity: c.incident_severity,
+  vehicleDamage: c.vehicle_damage || {},
+  reportedDamageEstimate: c.reported_damage_estimate,
   location: c.location,
   latitude: c.latitude,
   longitude: c.longitude,
@@ -670,6 +673,7 @@ export function ClaimDetails() {
             <Card>
               <CardHeader title="Full Incident & Damage Report" />
               <CardContent className="p-6 space-y-6">
+                <VehicleDamageSummary damage={claim.vehicleDamage} estimate={claim.reportedDamageEstimate} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div className="p-4 rounded-xl border border-gray-200">
                     <div className="flex items-center justify-between mb-2">
@@ -751,7 +755,9 @@ export function ClaimDetails() {
                   <div className="space-y-6">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
                       <div className="p-4 bg-blue-50/70 border border-blue-100 rounded-xl">
-                        <span className="text-xs font-semibold text-blue-700 uppercase">Predicted Cost</span>
+                        <span className="text-xs font-semibold text-blue-700 uppercase">
+                          {claim.aiAssessment.cost_breakdown?.method === 'reported_vehicle_damage' ? 'Reported Damage Estimate' : 'Predicted Cost'}
+                        </span>
                         <div className="text-2xl font-bold text-blue-900 mt-1">{formatCurrency(claim.aiAssessment.predictedRepairCost)}</div>
                       </div>
                       <div className="p-4 bg-amber-50/70 border border-amber-100 rounded-xl">

@@ -5,7 +5,7 @@ from unittest import mock
 from django.test import TestCase
 
 from apps.assessments.ai_views import predict_repair_cost_internal
-from apps.assessments.repair_estimate import RepairEstimateUnavailable, estimate_repair_cost
+from apps.assessments.repair_estimate import RepairEstimateUnavailable, estimate_repair_cost, estimate_reported_damage
 from apps.claims.models import Claim
 from apps.claims.tests import make_customer_records
 
@@ -62,6 +62,24 @@ class RepairEstimateTests(TestCase):
             result = predict_repair_cost_internal(self.claim('moderate'))
         model.assert_not_called()
         self.assertEqual(result['cost'], 2349.03)
+
+    def test_assessment_prices_reported_parts_with_each_parts_severity(self):
+        claim = self.claim(vehicle_damage={'front_bumper': 'minor'})
+        self.assertEqual(predict_repair_cost_internal(claim)['cost'], 221.25)
+        claim.vehicle_damage = {'front_bumper': 'severe', 'left_headlight': 'minor'}
+        with mock.patch('ml_service.lumora_repair_cost_available', return_value=True) as available:
+            result = predict_repair_cost_internal(claim)
+        available.assert_not_called()
+        self.assertEqual(result['cost'], 1059.50)
+        self.assertEqual(result['breakdown']['method'], 'reported_vehicle_damage')
+
+    def test_unidentified_damage_and_reported_total_loss_keep_existing_assessment_paths(self):
+        other = self.claim(vehicle_damage={'other': 'severe'})
+        self.assertIsNone(estimate_reported_damage(other)['total'])
+        self.assertEqual(predict_repair_cost_internal(other)['cost'], 939.61)
+
+        total_loss = self.claim(severity='total_loss', vehicle_damage={'front_bumper': 'severe'})
+        self.assertEqual(predict_repair_cost_internal(total_loss)['cost'], 15660.19)
 
     def test_falls_back_to_model_without_vehicle_value_or_for_imported_rows(self):
         self.vehicle.msrp = None

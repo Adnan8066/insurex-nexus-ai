@@ -20,6 +20,25 @@ class IncidentSeverity(models.TextChoices):
     MAJOR = 'major', _('Major')
     TOTAL_LOSS = 'total_loss', _('Total Loss')
 
+class VehiclePart(models.TextChoices):
+    FRONT_BUMPER = 'front_bumper', _('Front bumper')
+    REAR_BUMPER = 'rear_bumper', _('Rear bumper')
+    BONNET = 'bonnet', _('Bonnet')
+    LEFT_HEADLIGHT = 'left_headlight', _('Left headlight')
+    RIGHT_HEADLIGHT = 'right_headlight', _('Right headlight')
+    LEFT_FRONT_DOOR = 'left_front_door', _('Left front door')
+    RIGHT_FRONT_DOOR = 'right_front_door', _('Right front door')
+    WINDSHIELD = 'windshield', _('Windshield')
+    SIDE_MIRROR = 'side_mirror', _('Side mirror')
+    FENDER = 'fender', _('Fender')
+    RADIATOR = 'radiator', _('Radiator')
+    OTHER = 'other', _('Other components')
+
+class PartDamageSeverity(models.TextChoices):
+    MINOR = 'minor', _('Minor')
+    MODERATE = 'moderate', _('Moderate')
+    SEVERE = 'severe', _('Severe')
+
 class ClaimStatus(models.TextChoices):
     SUBMITTED = 'submitted', _('Submitted')
     UNDER_REVIEW = 'under_review', _('Under Review')
@@ -58,6 +77,7 @@ class Claim(models.Model):
     incident_time = models.TimeField(_('incident time'), blank=True, null=True)
     incident_type = models.CharField(_('incident type'), max_length=20, choices=IncidentType.choices)
     incident_severity = models.CharField(_('incident severity'), max_length=20, choices=IncidentSeverity.choices)
+    vehicle_damage = models.JSONField(_('reported vehicle damage'), default=dict, blank=True)
     location = models.TextField(_('location'))
     latitude = models.DecimalField(_('latitude'), max_digits=9, decimal_places=6, blank=True, null=True)
     longitude = models.DecimalField(_('longitude'), max_digits=9, decimal_places=6, blank=True, null=True)

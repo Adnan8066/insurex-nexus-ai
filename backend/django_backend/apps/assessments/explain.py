@@ -198,6 +198,16 @@ def explain_repair_cost(claim, predicted_cost):
     breakdown = predicted_cost.get('breakdown') or {}
     details = []
     acv = breakdown.get('actual_cash_value')
+    if breakdown.get('method') == 'reported_vehicle_damage':
+        from apps.claims.models import PartDamageSeverity, VehiclePart
+
+        summary = f"Preliminary repair estimate of {dollars(cost)} based on the parts and severity reported by the customer."
+        for item in breakdown['line_items']:
+            part = VehiclePart(item['part']).label
+            severity = PartDamageSeverity(item['severity']).label
+            amount = dollars(item['cost']) if item['cost'] is not None else 'requires inspection'
+            details.append(f"{part} ({severity.lower()}) — {amount}")
+        return {'summary': summary, 'details': details}
     if breakdown.get('total_loss'):
         summary = (f"Estimated payout {dollars(cost)}: the repair would cost more than 75% of the car's "
                    f"actual cash value ({dollars(acv)}), so it is treated as a total loss.")

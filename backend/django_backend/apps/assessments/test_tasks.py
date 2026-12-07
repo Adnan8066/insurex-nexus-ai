@@ -51,3 +51,18 @@ class ClaimScoringTaskTests(TestCase):
             with patch('apps.assessments.tasks.CELERY_INSTALLED', False):
                 self.assertEqual(enqueue_claim_scoring(claim.pk), 'skipped')
         run.assert_not_called()
+
+    def test_enqueue_uses_a_bounded_publish_without_subscribing_for_a_result(self):
+        claim = self.make_claim('CLM-TASK-4')
+        with (
+            patch.object(score_claim_async.app, 'connection_for_write') as connect,
+            patch.object(score_claim_async, 'apply_async', side_effect=OSError('broker offline')) as publish,
+            self.assertLogs('apps.assessments.tasks', level='WARNING'),
+        ):
+            self.assertEqual(enqueue_claim_scoring(claim.pk), 'skipped')
+
+        self.assertEqual(connect.call_args.kwargs['transport_options']['max_retries'], 0)
+        publish.assert_called_once_with(
+            args=(claim.pk,), connection=connect.return_value.__enter__.return_value,
+            ignore_result=True, retry=False,
+        )

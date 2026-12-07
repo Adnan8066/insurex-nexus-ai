@@ -60,3 +60,44 @@ class FirstReportApiTests(ClaimTestBase):
         self.assertEqual(response.status_code, 201, response.content)
         claim = Claim.objects.get(claim_number=response.json()['claim_number'])
         self.assertEqual(claim.loss_cause, 'AF_SINGLE')
+        self.assertEqual(response.json()['vehicle_damage'], {})
+        self.assertIsNone(response.json()['reported_damage_estimate'])
+
+    def test_collision_damage_is_saved_and_priced_on_the_server(self):
+        damage = {'front_bumper': 'moderate', 'left_headlight': 'severe', 'other': 'minor'}
+        client = self.as_user(self.customer)
+        response = client.post('/api/v1/claims/', self.us_payload(
+            vehicle_damage=damage, reported_damage_estimate={'total': 1}), format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        claim = Claim.objects.get(pk=response.json()['id'])
+        self.assertEqual(claim.vehicle_damage, damage)
+
+        estimate = {
+            'total': 1229,
+            'line_items': [
+                {'part': 'front_bumper', 'severity': 'moderate', 'cost': 531},
+                {'part': 'left_headlight', 'severity': 'severe', 'cost': 698},
+                {'part': 'other', 'severity': 'minor', 'cost': None},
+            ],
+        }
+        for reader in (self.customer, self.admin):
+            detail = self.as_user(reader).get(f'/api/v1/claims/{claim.pk}/')
+            self.assertEqual(detail.status_code, 200, detail.content)
+            self.assertEqual(detail.json()['vehicle_damage'], damage)
+            self.assertEqual(detail.json()['reported_damage_estimate'], estimate)
+        self.assertEqual(response.json()['reported_damage_estimate'], estimate)
+
+    def test_rejects_invalid_vehicle_damage(self):
+        client = self.as_user(self.customer)
+        for incident_type, damage in (
+            ('collision', {'front_bumper': ''}),
+            ('collision', {'front_bumper': 'total_loss'}),
+            ('collision', {'bad_part': 'moderate'}),
+            ('collision', ['front_bumper']),
+            ('theft', {'front_bumper': 'minor'}),
+        ):
+            with self.subTest(incident_type=incident_type, damage=damage):
+                response = client.post('/api/v1/claims/', self.us_payload(
+                    incident_type=incident_type, vehicle_damage=damage), format='json')
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn('vehicle_damage', response.json()['error']['details'])

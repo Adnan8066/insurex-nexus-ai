@@ -37,6 +37,28 @@ export const INCIDENT_SEVERITIES = [
   { value: 'total_loss', label: 'Total loss', hint: 'The car is likely beyond repair' },
 ]
 
+// apps/claims/models.py VehiclePart and PartDamageSeverity
+export const VEHICLE_PARTS = [
+  { value: 'front_bumper', label: 'Front bumper' },
+  { value: 'rear_bumper', label: 'Rear bumper' },
+  { value: 'bonnet', label: 'Bonnet' },
+  { value: 'left_headlight', label: 'Left headlight' },
+  { value: 'right_headlight', label: 'Right headlight' },
+  { value: 'left_front_door', label: 'Left front door' },
+  { value: 'right_front_door', label: 'Right front door' },
+  { value: 'windshield', label: 'Windshield' },
+  { value: 'side_mirror', label: 'Side mirror' },
+  { value: 'fender', label: 'Fender' },
+  { value: 'radiator', label: 'Radiator' },
+  { value: 'other', label: 'Other components' },
+]
+
+export const PART_DAMAGE_SEVERITIES = [
+  { value: 'minor', label: 'Minor' },
+  { value: 'moderate', label: 'Moderate' },
+  { value: 'severe', label: 'Severe' },
+]
+
 // US first notice of loss (apps/claims/fnol.py)
 export const US_STATES = [
   ['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'],
