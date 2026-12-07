@@ -28,6 +28,10 @@ from apps.claims.models import (
 from apps.customers.models import Customer
 from apps.investigations.models import FraudAlert, Investigation, InvestigationEvidence, InvestigationNote
 from apps.notifications.models import Notification
+from apps.settlements.models import (
+    PaymentMethod, PaymentStatus, Settlement, SettlementPayment, SettlementStatus, SettlementTimeline,
+)
+from apps.settlements.services.payout import calculate_payout_for_claim
 from apps.policies.models import PaymentFrequency, Policy, PolicyCoverage, PolicyStatus, PolicyType
 from apps.vehicles.models import Vehicle, VehicleStatus
 from common.risk import fraud_risk_band
@@ -360,6 +364,7 @@ class Command(BaseCommand):
         if not options['skip_assessment']:
             results = self.assess(claims)
         self.open_investigations(claims)
+        self.create_settlements(claims)
         self.report(claims, results, password)
 
     # ----- reset -----
@@ -368,6 +373,10 @@ class Command(BaseCommand):
         demo_users = User.objects.filter(email__iendswith='@' + DEMO_DOMAIN)
         claims = Claim.objects.filter(claim_number__startswith=DEMO_PREFIX, customer__in=demo_users)
         counts = {'claims': claims.count()}
+        # A claim with a settlement is protected, and so is a settlement with payments: remove those first.
+        demo_settlements = Settlement.objects.filter(claim__in=claims)
+        SettlementPayment.objects.filter(settlement__in=demo_settlements).delete()
+        demo_settlements.delete()
         claims.delete()  # cascades to assessments, alerts, investigations, timeline, notes
         counts['policies'] = Policy.objects.filter(customer__in=demo_users).count()
         Policy.objects.filter(customer__in=demo_users).delete()
@@ -662,6 +671,64 @@ class Command(BaseCommand):
 
     # ----- output -----
 
+    # ----- settlements -----
+
+    # Claim number -> how far its settlement goes. DEMO-CLM-0001 was paid and closed; DEMO-CLM-0005 is
+    # calculated and waiting, so the demo can show maker-checker approval live (the employee prepared
+    # it, so only another employee or the admin can approve it).
+    DEMO_SETTLEMENTS = {'DEMO-CLM-0001': 'paid', 'DEMO-CLM-0005': 'calculated'}
+
+    @staticmethod
+    def _money(value):
+        return f'${value:,.2f}'
+
+    def create_settlements(self, claims):
+        """Settlements made with the same payout calculation the API uses (settlements/services/payout.py)."""
+        employee, admin = self.users['employee'], self.users['admin']
+        for claim in claims:
+            stage = self.DEMO_SETTLEMENTS.get(claim.claim_number)
+            # Safe to run again: a claim keeps the settlement it already has.
+            if stage is None or Settlement.objects.filter(claim=claim).exists():
+                continue
+            claim.refresh_from_db()
+            estimate = claim.estimated_repair_cost
+            payout = calculate_payout_for_claim(claim, estimate)
+            settlement = Settlement.objects.create(
+                settlement_number=f'SET-{claim.claim_number[-4:]}DEMO', claim=claim, customer=claim.customer,
+                estimated_amount=estimate, deductible=payout.deductible, approved_amount=payout.payout,
+                depreciation_amount=Decimal('0'), asset_age_years=payout.asset_age_years,
+                payout_calculation=payout.as_dict(), created_by=employee,
+                payment_method=PaymentMethod.BANK_TRANSFER,
+            )
+            SettlementTimeline.objects.create(
+                settlement=settlement, status=SettlementStatus.CALCULATED, title='Settlement Calculated',
+                description=(f'Settlement calculated from an estimate of {self._money(estimate)}: payout '
+                             f'{self._money(payout.payout)} after a {self._money(payout.deductible)} deductible.'),
+                user=employee, metadata={'estimated_amount': str(estimate), 'calculation': settlement.payout_calculation},
+            )
+            if stage != 'paid':
+                continue
+            now = timezone.now()
+            settlement.status, settlement.approved_by, settlement.approved_at = SettlementStatus.APPROVED, admin, now
+            SettlementTimeline.objects.create(
+                settlement=settlement, status=SettlementStatus.APPROVED, title='Settlement Approved',
+                description=f'Approved {self._money(settlement.approved_amount)} (prepared by {employee.email}).', user=admin,
+            )
+            payment = SettlementPayment.objects.create(
+                settlement=settlement, payment_number=f'PAY-{claim.claim_number[-4:]}DEMO',
+                amount=settlement.approved_amount, payment_method=PaymentMethod.BANK_TRANSFER,
+                payment_reference='ACH-DEMO-0001', status=PaymentStatus.COMPLETED,
+                initiated_by=admin, processed_by=admin, processed_at=now,
+            )
+            settlement.status, settlement.payment_status = SettlementStatus.PAID, PaymentStatus.COMPLETED
+            settlement.payment_reference, settlement.paid_by, settlement.paid_at = payment.payment_reference, admin, now
+            settlement.save()
+            SettlementTimeline.objects.create(
+                settlement=settlement, status=SettlementStatus.PAID, title='Payment Completed',
+                description=f'Payment of {self._money(payment.amount)} completed', user=admin,
+                metadata={'payment_number': payment.payment_number},
+            )
+
     def report(self, claims, results, password):
         self.stdout.write('')
         self.stdout.write(self.style.MIGRATE_HEADING('Demo claims'))
@@ -680,6 +747,10 @@ class Command(BaseCommand):
             alert = ' [fraud alert]' if FraudAlert.objects.filter(claim=claim).exists() else ''
             self.stdout.write(f'  {claim.claim_number}  {claim.get_status_display():<14} {ai}{alert}')
             self.stdout.write(f'      {stories[claim.claim_number]}')
+            settlement = Settlement.objects.filter(claim=claim).first()
+            if settlement:
+                self.stdout.write(f'      Settlement {settlement.settlement_number}: {settlement.get_status_display()}, '
+                                  f'payout ${settlement.approved_amount:,.2f} after ${settlement.deductible:,.2f} deductible')
 
         self.stdout.write('')
         self.stdout.write(self.style.MIGRATE_HEADING('Demo logins'))

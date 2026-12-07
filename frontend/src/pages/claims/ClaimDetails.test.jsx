@@ -25,9 +25,19 @@ vi.mock('../../services', () => ({
   policyService: {
     getPolicyFormOptions: vi.fn().mockResolvedValue({ agents: [], investigators: [] }),
   },
+  settlementService: {
+    getByClaim: vi.fn().mockResolvedValue(null),
+  },
   investigationService: {
     getInvestigations: vi.fn().mockResolvedValue({ results: [] }),
     getVehicleChecks: vi.fn().mockResolvedValue({ checks: [], completed: 0, total: 10 }),
+  },
+}))
+
+// ClaimDetails also imports policyService from its own module; mock it too so no request reaches the network.
+vi.mock('../../services/policyService', () => ({
+  policyService: {
+    getPolicyFormOptions: vi.fn().mockResolvedValue({ agents: [], investigators: [] }),
   },
 }))
 

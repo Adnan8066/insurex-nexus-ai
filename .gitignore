@@ -84,3 +84,7 @@ backend/ml/models/fraud_explainability.json
 # The quality-gate result and manifest ship with the models: the app serves only model files whose
 # fingerprints the manifest approves (ml_service.py, ML_REQUIRE_APPROVED_MODELS).
 backend/ml/models/python_environment.txt
+
+# Test coverage output
+coverage/
+coverage.json

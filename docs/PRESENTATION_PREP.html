@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InsureX Presentation Prep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a briefing pack for a project presentation, dense and calm
+   IDEA a planning-office case file: ruled tables, one red pen for what matters
+   PICTURE the claim's route through the platform, station by station, AI vs human marked
+   COLOUR stone ground, black ink, brick red accent, white panels; night #171513
+   TYPE Schibsted Grotesk 800 for titles, Schibsted Grotesk text
+   LAYOUT title and pitch across the top, route full width beneath; then numbered-free sections, tables lead */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5b5650,#a8a198);--panel:light-dark(#ffffff,#211e1b);--rule:light-dark(#cfcac2,#3a3530);--brick:light-dark(#c8371e,#ef6a4f);--soft:light-dark(#f6e3de,#3a201a);--ok:light-dark(#2f6b3a,#7cc48a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;font-weight:800;margin:0 0 6px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:62ch}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg)}
+nav .scroll{display:flex;gap:4px;padding:0 max(5vw,16px);max-width:1240px;margin:0 auto}
+nav a{color:inherit;text-decoration:none;padding:12px 10px;white-space:nowrap;font-size:14px;font-weight:500}
+nav a:hover,nav a:focus-visible{background:var(--brick);outline:none}
+.scroll{overflow-x:auto}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.facts div{background:var(--panel);padding:12px 14px}
+.facts b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.1;white-space:nowrap}
+.facts span{font-size:13px;color:var(--mute)}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:32px;position:relative}
+.route::before{content:"";position:absolute;left:4%;right:4%;top:27px;height:6px;background:var(--ink);border-radius:3px}
+.st{position:relative;padding:0 8px;text-align:left}
+.dot{width:60px;height:60px;border-radius:50%;background:var(--panel);border:6px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:15px;position:relative}
+.st.ai .dot{background:var(--brick);border-color:var(--brick);color:#fff}
+.st h3{margin-top:12px;font-size:16px}
+.st p{font-size:14px;margin:0;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:3px;margin-top:6px;border:1px solid var(--ink)}
+.st.ai .tag{background:var(--brick);border-color:var(--brick);color:#fff}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:14px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+.alt{background:var(--panel)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:2px solid var(--ink);padding:8px 10px 6px}
+td{border-bottom:1px solid var(--rule);padding:9px 10px;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.t{white-space:nowrap;font-weight:700}
+tr.hl td{background:var(--soft)}
+.bars{display:grid;gap:16px;margin-top:14px}
+.bar h3{font-size:15px;font-weight:500;margin-bottom:6px}
+.row{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.5em;align-items:center;gap:10px;margin:4px 0;font-size:14px}
+.track{height:22px;background:var(--bg);border-radius:2px}
+.fill{height:100%;background:var(--mute);border-radius:2px}
+.fill.m{background:var(--brick)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.warn{border-left:4px solid var(--brick);background:var(--panel);padding:14px 16px;margin:0 0 12px}
+.warn h3{color:var(--brick)}
+.warn p{margin:0;font-size:15px}
+details{border-top:1px solid var(--rule);padding:12px 0}
+details:last-child{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+summary:focus-visible{outline:2px solid var(--brick);outline-offset:3px}
+details p{margin:8px 0 0;font-size:15px}
+code{font-size:14px;background:var(--bg);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+ol.steps{padding-left:22px;margin:0}
+ol.steps li{margin:0 0 10px}
+.pipe{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px}
+.pipe span{background:var(--ink);color:var(--bg);padding:6px 10px;font-size:14px;border-radius:2px}
+.pipe span.g{background:var(--brick);color:#fff}
+@media(max-width:900px){.top,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.route{grid-template-columns:minmax(0,1fr);gap:18px}.route::before{left:27px;right:auto;top:30px;bottom:30px;width:6px;height:auto}.st{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;padding:0}.st h3{margin-top:4px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}td.t{white-space:normal}}
+@media(prefers-reduced-motion:no-preference){.st.ai .dot{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--brick) 25%,transparent)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav><div class="scroll">
+<a href="#talk">Talk plan</a><a href="#arch">Architecture</a><a href="#ai">AI models</a><a href="#mlops">MLOps</a><a href="#security">Security</a><a href="#demo">Demo</a><a href="#careful">Say carefully</a><a href="#qa">Q&amp;A</a><a href="#numbers">Numbers</a>
+</div></nav>
+
+<header class="band"><div class="wrap">
+<div class="top">
+<div>
+<h1>InsureX Nexus AI: everything you need for Wednesday</h1>
+<p class="lede">A full-stack motor insurance platform where AI <b>advises</b> and people <b>decide</b>. It covers quote, policy, claim (FNOL), triage, investigation and settlement, and ships its models only after they beat simple baselines.</p>
+<p class="small mute">Built from the code, model reports and docs in this repo on 5 Dec 2026. Every number below comes from <code>backend/ml/models/*_report.json</code> or <code>backend/rl/reports</code>.</p>
+</div>
+<div class="facts">
+<div><b>0.89</b><span>fraud model ROC-AUC (US Lumora)</span></div>
+<div><b>3.7×</b><span>more precise than rules at SIU capacity</span></div>
+<div><b>$1,816</b><span>repair-cost MAE vs $1,930 baseline</span></div>
+<div><b>11</b><span>Django apps, 4 user roles</span></div>
+</div>
+</div>
+
+<div class="route" aria-label="Claim journey through the platform">
+<div class="st"><div class="dot">1</div><div><h3>Customer files FNOL</h3><p>4-step wizard, photos and documents uploaded</p><span class="tag">Customer</span></div></div>
+<div class="st ai"><div class="dot">2</div><div><h3>Async scoring</h3><p>Celery runs repair cost, fraud model and total loss</p><span class="tag">AI</span></div></div>
+<div class="st ai"><div class="dot">3</div><div><h3>Triage score + reasons</h3><p>Model + red-flag rules, capped at 99, explained in plain words</p><span class="tag">AI</span></div></div>
+<div class="st ai"><div class="dot">4</div><div><h3>Routing advice</h3><p>PPO model suggests an adjuster; falls back to least-busy rule</p><span class="tag">AI</span></div></div>
+<div class="st"><div class="dot">5</div><div><h3>Review and investigate</h3><p>Score &gt; 65 cannot be approved without a finished investigation</p><span class="tag">Human</span></div></div>
+<div class="st"><div class="dot">6</div><div><h3>Settlement</h3><p>Maker-checker, approval limits, row locks, audit log</p><span class="tag">Human</span></div></div>
+</div>
+<div class="legend"><span><i style="background:var(--brick)"></i>AI gives advice only</span><span><i style="background:var(--panel);border:3px solid var(--ink)"></i>A person acts or decides</span></div>
+</div></header>
+
+<section class="band alt" id="talk"><div class="wrap">
+<h2>Run the talk in ten slides, about 15 minutes</h2>
+<p class="mute">Lead with the problem and the claim journey above. Keep the code for questions.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Slide</th><th class="n">Min</th><th>What to say</th></tr></thead>
+<tbody>
+<tr><td class="t">1. The problem</td><td class="n">1</td><td>Claims are slow and manual. Adjusters don't know which claim to open first, repair estimates vary, and fraud is caught late.</td></tr>
+<tr><td class="t">2. What InsureX is</td><td class="n">1.5</td><td>One platform from quote to payout. Four roles: customer, employee, investigator, admin, each with its own dashboard and data scope.</td></tr>
+<tr><td class="t">3. Architecture</td><td class="n">2</td><td>React 18 + Vite on Vercel, Django 5 + DRF on Render, PostgreSQL, Celery + Redis, models loaded in-process. Why a monolith: one team, shared transactions, ML stack is Python.</td></tr>
+<tr><td class="t">4. Claim journey</td><td class="n">2</td><td>Walk the six stations. Stress that scoring is async and fail-safe: if Redis is down, the claim is scored inside the request and is never lost.</td></tr>
+<tr class="hl"><td class="t">5. The AI and its results</td><td class="n">3</td><td>Fraud model vs rules at SIU capacity (78% vs 21% precision). Repair cost with a 10–90% range. Triage score means "review first", not "fraud". Show the explanation panel.</td></tr>
+<tr><td class="t">6. Responsible AI</td><td class="n">1.5</td><td>Customers never see scores. Only an investigator's outcome counts as fraud. RL routing never assigns claims by itself.</td></tr>
+<tr class="hl"><td class="t">7. MLOps</td><td class="n">2</td><td>Jenkins: generate data → validate → train → quality gates → SHA-256 manifest. Production refuses any model not in the manifest. Weekly drift and accuracy monitoring.</td></tr>
+<tr><td class="t">8. Security</td><td class="n">1</td><td>JWT with rotation and blacklist, email one-time codes for customers, lockout and throttles, field encryption, safe uploads, audit log.</td></tr>
+<tr><td class="t">9. Live demo</td><td class="n">3</td><td>Follow the demo script below. Have screenshots ready in case Render cold-starts.</td></tr>
+<tr><td class="t">10. Limits and next steps</td><td class="n">1</td><td>Synthetic data, US migration in progress, no model registry yet, Celery off on Render. Name these yourself before anyone asks.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="arch"><div class="wrap grid2">
+<div>
+<h2>Architecture: one Django monolith with a clear ML boundary</h2>
+<p>The React SPA calls a versioned REST API (<code>/api/v1/</code>) with a JWT. Django holds one app per business area, and <code>ml_service.py</code> is the single place models are loaded and scored. If inference ever needed to scale on its own, that file is where you'd split off a model service.</p>
+<p>Errors come back in one envelope with a request ID, so a user can report the ID and you can find the exact log line.</p>
+<h3>Background jobs (Celery + Redis)</h3>
+<p class="small">Score each new claim; daily policy expiry and renewal reminders; weekly model monitoring. On Render only the web service runs, so claims are scored inside the request there.</p>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+<tbody>
+<tr><td class="t">Frontend</td><td>React 18, Vite, Tailwind, lazy-loaded routes, Vitest. Vercel.</td></tr>
+<tr><td class="t">API</td><td>Django 5 + DRF, simplejwt, drf-spectacular (Swagger). Render + gunicorn.</td></tr>
+<tr><td class="t">Data</td><td>PostgreSQL in production, SQLite in development. Optional S3 for uploads.</td></tr>
+<tr><td class="t">ML</td><td>LightGBM + scikit-learn pipelines in <code>.joblib</code> files, gated by a manifest.</td></tr>
+<tr><td class="t">RL</td><td>Gymnasium simulator, Stable-Baselines3 PPO warm-started by behaviour cloning.</td></tr>
+<tr><td class="t">CI/CD</td><td>GitHub Actions for app checks and deploy; Jenkins for the ML pipeline.</td></tr>
+<tr><td class="t">Apps</td><td>accounts, customers, policies, vehicles, claims, assessments, investigations, settlements, auditlog, notifications, analytics</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band alt" id="ai"><div class="wrap">
+<h2>The fraud model finds 3.7× more fraud per review than the rules</h2>
+<p>Test set: 37,005 claims from the synthetic US book (Lumora), 7.0% fraud. The SIU can review only the top 1.6% of claims (592), so the fair test is: of the claims we can afford to review, how many are fraud?</p>
+<div class="grid2">
+<div class="bars" id="bars"></div>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Algorithm</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td class="t">lumora_fraud</td><td>LightGBM classifier</td><td>Ranks claims for fraud review; feeds the triage score</td></tr>
+<tr><td class="t">lumora_repair_cost</td><td>LightGBM on log(cost) + 10th/90th quantile models</td><td>Repair estimate with a range</td></tr>
+<tr><td class="t">total_loss</td><td>Random forest</td><td>Chance the car is a write-off</td></tr>
+<tr><td class="t">fraud_risk, repair_cost</td><td>Random forest</td><td>Fallbacks trained on public data</td></tr>
+<tr><td class="t">claim_routing_ppo</td><td>PPO (RL)</td><td>Suggests which adjuster takes a claim</td></tr>
+</tbody></table></div>
+</div>
+<div class="grid2" style="margin-top:28px">
+<div>
+<h3>Triage Priority Score</h3>
+<p>The model score plus red-flag points from <code>triage_heuristic_v1.json</code>: repeat vehicle +25, amount over vehicle price +25, new policy +20, frequent claims +20, theft without police report +20, and smaller ones. Capped at 99. Bands: low &lt; 30, medium 30–65, high &gt; 65. It means <b>review first</b>, never "this is fraud".</p>
+<h3>Repair cost</h3>
+<p>MAE $1,816 vs $1,930 for "median by cause and segment"; R² 0.50 vs 0.42. The 10–90% range contains 75% of real costs. Trained on log(cost) because costs are skewed; a smearing factor of 1.147 fixes the bias when converting back. Fraud claims are left out of training so they don't inflate estimates.</p>
+</div>
+<div>
+<h3>Why gradient-boosted trees, not deep learning</h3>
+<p>The data is tabular with mixed types. Boosted trees win on tabular data, train in seconds, handle missing values, and give feature importances that make explanations possible.</p>
+<h3>Top fraud signals the model uses</h3>
+<p>Claimed amount, who reported it, loss cause, claim vs car price (MSRP), state, driver age, attorney within 30 days, report delay, days from policy start to loss, odometer vs declared mileage.</p>
+<h3>Explanations</h3>
+<p><code>explain.py</code> writes plain reasons for each score ("72/100, mainly because…"), ranked by points and labelled by source. Staff see them in "Why these scores".</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="mlops"><div class="wrap grid2">
+<div>
+<h2>MLOps: a model ships only if it beats a baseline and its fingerprint is approved</h2>
+<div class="pipe"><span>Generate 50K US sample (fixed seed)</span><span>Validate data</span><span>Shift check (PSI)</span><span>Train models</span><span>Train US models</span><span class="g">Quality gates</span><span class="g">SHA-256 manifest</span><span>Archive</span></div>
+<p><b>Gates</b> (<code>model_quality_gate.json</code>, all passing on 2 Dec 2026): all files present; ROC-AUC ≥ 0.7 for Lumora fraud; fraud model beats the rules at SIU capacity; repair model beats the median baseline; range coverage between 0.6 and 0.95; feature lists match what the app sends.</p>
+<p><b>Approval</b>: <code>mlops_manifest.json</code> lists each approved model's SHA-256 with git revision, Python version and dataset hashes. In production, <code>ml_service.py</code> hashes every model file and refuses to serve one that isn't listed.</p>
+</div>
+<div>
+<h3>Live monitoring (weekly)</h3>
+<p><code>apps/assessments/monitoring.py</code> checks three things and recommends retraining when any goes wrong:</p>
+<ol class="steps">
+<li><b>Input drift</b>: PSI of every feature against the training profile. Under 0.1 stable, over 0.25 large.</li>
+<li><b>Alert rate</b>: share of claims in the high band vs the planned 1.6%. Flags if over 3× or under a third.</li>
+<li><b>Outcome accuracy</b>: precision of high-band scores against investigator outcomes, and repair error against approved settlements. Needs 30 claims and 20 outcomes before it judges.</li>
+</ol>
+<h3>RL routing gate</h3>
+<p>PPO must be at least as good as the "least-busy adjuster" rule on reward, wait time, workload balance and skill mismatch across 10 held-out seeds. If not, the endpoint uses the rule (<code>rule_fallback</code>). Every response says <code>advisory_only: true</code>.</p>
+</div>
+</div></section>
+
+<section class="band alt" id="security"><div class="wrap">
+<h2>Security: the parts worth naming in one minute</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>What it does</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td class="t">Sign-in</td><td>JWT, 60-min access, 7-day refresh with rotation and blacklist. Customers use a 6-digit email code (10 min, 5 tries).</td><td><code>accounts/login_codes.py</code></td></tr>
+<tr><td class="t">Brute force</td><td>Throttles per IP plus per-account lockout; real IP from trusted proxy hops only.</td><td><code>accounts/security.py</code></td></tr>
+<tr><td class="t">Access</td><td>Querysets filtered by role; another customer's record returns 404, not 403.</td><td><code>common/permissions.py</code></td></tr>
+<tr><td class="t">Data at rest</td><td>Licence numbers and bank details encrypted with Fernet; key rotation via MultiFernet.</td><td><code>common/encryption.py</code></td></tr>
+<tr><td class="t">Uploads</td><td>25 MB cap, allow-list, magic-byte check, random names, short-lived signed links.</td><td><code>common/uploads.py</code></td></tr>
+<tr><td class="t">Money</td><td>Maker-checker, approval limits, <code>select_for_update</code> row locks, no deletes.</td><td><code>settlements/</code></td></tr>
+<tr><td class="t">Audit</td><td>Who changed what on policies, claims, investigations, settlements, plus sign-ins and role changes.</td><td><code>apps/auditlog</code></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="demo"><div class="wrap grid2">
+<div>
+<h2>Demo script: set it up the night before</h2>
+<ol class="steps">
+<li>From <code>backend/django_backend</code>: <code>python manage.py migrate</code>, <code>python manage.py train_project_models</code> (if models are missing), then <code>python manage.py load_demo --reset</code>.</li>
+<li>Start the API (<code>runserver</code>) and the frontend (<code>npm run dev</code>, port 3000). Logins are in the README's demo table.</li>
+<li><b>Customer</b>: sign in with the email code (printed in the runserver terminal), show the policy, then file a claim through the wizard.</li>
+<li><b>Employee</b>: open the claim list, sort by triage score, open the inflated-repair or no-police-report theft claim and show "Why these scores".</li>
+<li>Try to approve a high-score claim: the API refuses with 409 until an investigation is completed. This is the strongest moment of the demo.</li>
+<li><b>Investigator</b>: record an outcome. <b>Admin</b>: show routing advice, AI operations and the audit log.</li>
+<li>Close on Swagger at <code>/api/v1/schema/swagger-ui/</code> to show the API surface.</li>
+</ol>
+</div>
+<div>
+<h3>What load_demo gives you</h3>
+<p>3 customers with active policies and 7 claims that each show the AI doing something: an honest fender-bender, an inflated repair bill, a late claim on a brand-new policy, a night-time theft with no police report under investigation, a flood write-off, a windshield, and a three-car accident with injuries.</p>
+<div class="warn"><h3>Backup plan</h3><p>Run it locally, not on Render's free tier, which cold-starts and has no Celery. Take screenshots of each step in case the laptop or network fails.</p></div>
+<div class="warn"><h3>Demo data is still Indian</h3><p>load_demo uses Bengaluru, Gurugram and Chennai and Indian plates, while you'll be pitching to US clients. Say it in one line: "the demo book predates the US migration; the models are trained on US data."</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="careful"><div class="wrap">
+<h2>Five things to say carefully, because the code says something slightly different</h2>
+<div class="grid2">
+<div>
+<div class="warn"><h3>RL "passes the gate" means it ties the rule, not beats it</h3><p>In <code>rl/reports/algorithm_comparison.md</code>, PPO with behaviour cloning scores −1.263 reward, exactly like least-workload. It learned to copy the rule (99.9% agreement). Say: "the gate guarantees it's never worse; the framework is ready for richer real data where RL can pull ahead." Plain PPO failed the gate (1 of 4).</p></div>
+<div class="warn"><h3>The triage score is not a fraud score</h3><p>The database field is still called <code>fraud_risk_score</code>, but it means review priority. Only an investigator's outcome sets <code>fraud_outcome</code>.</p></div>
+<div class="warn"><h3>All training data is synthetic or public</h3><p>Lumora is generated by <code>motorsynth</code>. Its labels come from ground truth no real insurer has; real labels would be investigator outcomes, which carry selection bias.</p></div>
+</div>
+<div>
+<div class="warn"><h3>US migration is early</h3><p><code>docs/US_MIGRATION_PLAN.md</code>: Phase 0 done, Phase 1 (locale and currency) in progress, Phases 2–9 not started. Indian rating (IDV, NCB, GST) is still in <code>rating.py</code>.</p></div>
+<div class="warn"><h3>"Production-grade practices", not "in production"</h3><p>Celery, Redis and the weekly monitor don't run on Render today. One docs file (<code>MLOPS_PIPELINE.md</code>) still says Lumora training isn't in Jenkins, but the Jenkinsfile now has a "Train US Models" stage; trust the Jenkinsfile.</p></div>
+<div class="warn"><h3>No LLM agents</h3><p>If anyone assumes the "AI" is a chatbot or agent system: it's tabular ML, rules and RL, all in Python.</p></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="qa"><div class="wrap">
+<h2>Likely questions, with short answers</h2>
+<p class="mute">Over 150 more, with fundamentals, are in <code>docs/INTERVIEW_PREP.md</code>.</p>
+<div id="qas"></div>
+</div></section>
+
+<section class="band alt" id="numbers"><div class="wrap">
+<h2>Numbers to know cold</h2>
+<div class="scroll"><table>
+<thead><tr><th>Fact</th><th class="n">Value</th></tr></thead>
+<tbody id="nums"></tbody>
+</table></div>
+<p class="small mute" style="margin-top:14px">Sources: lumora_fraud_report.json, lumora_repair_cost_report.json, model_quality_gate.json, claim_routing_ppo.evaluation.json, settings.py, common/risk.py. Models trained 2 Dec 2026.</p>
+</div></section>
+
+<script>
+{
+const bars=[
+{t:'Precision at SIU capacity (592 claims reviewed)',m:77.9,r:20.8,f:v=>v.toFixed(0)+'%',max:100},
+{t:'Share of fraud dollars found',m:38.3,r:9.0,f:v=>v.toFixed(0)+'%',max:100},
+{t:'ROC-AUC (0.5 = guessing)',m:0.89,r:0.61,f:v=>v.toFixed(2),max:1}
+];
+document.getElementById('bars').innerHTML=bars.map(b=>`<div class="bar"><h3>${b.t}</h3>
+<div class="row"><span>Model</span><div class="track"><div class="fill m" style="width:${b.m/b.max*100}%"></div></div><b>${b.f(b.m)}</b></div>
+<div class="row"><span>Rules only</span><div class="track"><div class="fill" style="width:${b.r/b.max*100}%"></div></div><b>${b.f(b.r)}</b></div></div>`).join('');
+
+const qa=[
+['Why is accuracy the wrong metric for fraud?','Only 7% of claims are fraud, so a model that says "never fraud" is 93% accurate and catches nothing. We judge by PR-AUC, recall and precision at the SIU\'s review capacity.'],
+['How did you handle class imbalance?','Class weights, judging by PR-AUC and recall, choosing thresholds on a validation set rather than 0.5, and a capacity-based high band: the top 1.6% of scores, which is what investigators can actually review.'],
+['How do you avoid data leakage?','The total-loss model drops incident severity (it nearly is the label). Preprocessing lives inside the pipeline. Thresholds are picked on validation and the test set is used once. Lumora ground truth never enters the app database.'],
+['Why not let the model reject claims automatically?','Fair-claims regulation, model error and bias. The score only orders the queue; customers never see it; a person decides; a high-score claim needs a finished investigation before approval.'],
+['How do you know a production model is the one you tested?','Its SHA-256 must be in the manifest written after the quality gates. Anything else is refused and the API returns 503 rather than serving an unapproved model.'],
+['What happens if Redis or the model is down?','No Redis: the claim is scored inside the request. No model: scoring fails gracefully and the claim is still saved. No qualified RL model: least-busy rule.'],
+['Why Django and not FastAPI or Node?','The ML stack is Python so models load in-process; Django gives ORM, migrations, admin, auth and security middleware; this is a CRUD-heavy business app, which is Django\'s strength.'],
+['How does the frontend refresh tokens without random logouts?','One shared refresh promise: when many requests get 401 at once, only one refresh runs and the rest wait on it, because refresh tokens rotate and a second refresh would use a blacklisted token.'],
+['How do you stop double payment?','Settlement approve/pay/complete run in a transaction with select_for_update row locks, plus status checks and maker-checker.'],
+['What is PSI?','Population Stability Index: sum of (actual% − expected%) × ln(actual%/expected%) across bins. Under 0.1 stable, 0.1–0.25 moderate, over 0.25 large shift.'],
+['Is the RL worth it?','On this simulator a simple rule is just as good, and the PPO model matches it exactly. The value is the safe framework: simulator, gate, fallback, human review. RL pays off with more skills, SLAs and priorities.'],
+['What would you improve next?','Real investigator labels with selection-bias correction; MLflow registry with shadow then canary deploys; refresh token in an httpOnly cookie; finish the US migration; Celery workers in production; Postgres in CI; end-to-end tests.']
+];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+document.getElementById('qas').innerHTML=qa.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
+
+const nums=[
+['Lumora fraud ROC-AUC / PR-AUC','0.89 / 0.47'],
+['PR-AUC random baseline (fraud rate)','0.07'],
+['Precision at SIU capacity: model vs rules','78% vs 21%'],
+['Fraud dollars found: model vs rules','38% vs 9%'],
+['SIU capacity (high band)','top 1.6% = 592 of 37,005'],
+['Fraud training data','148,020 claims; 111,015 train / 37,005 test'],
+['Repair MAE: model vs baseline','$1,816 vs $1,930'],
+['Repair R²: model vs baseline','0.50 vs 0.42'],
+['Repair 10–90% range coverage','75%'],
+['Risk bands','low < 30, medium 30–65, high > 65'],
+['Triage score cap','99'],
+['RL: observation / max agents / episode','43 floats / 10 / 100 claims'],
+['RL reward: PPO-BC vs least-workload','−1.263 vs −1.263 (tie)'],
+['Access / refresh token','60 min / 7 days'],
+['Customer sign-in code','6 digits, 10 min, 5 tries'],
+['Upload limit','25 MB'],
+['Monitoring minimums','30 claims, 20 outcomes'],
+['Git history','166 commits since 9 Oct 2026']
+];
+document.getElementById('nums').innerHTML=nums.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

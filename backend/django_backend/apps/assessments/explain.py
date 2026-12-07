@@ -104,8 +104,16 @@ def _model_reason_phrase(feature, value):
         'body_style': 'the body style', 'fuel_type': 'the fuel type', 'district': 'the location',
         'policy_deductable': 'the deductible', 'policy_annual_premium': 'the premium', 'age': 'the policyholder age',
     }
+    if feature not in labels:
+        # US (Lumora) model features have their own label and number format in ml_service.
+        from ml_service import _LUMORA_LABELS, _lumora_value_text
+        if feature in _LUMORA_LABELS:
+            label, shown = _lumora_value_text(feature, value)
+            return f"{label[:1].lower()}{label[1:]} ({shown}) matches past fraud cases"
     label = labels.get(feature, feature.replace('_', ' '))
     shown = _SEVERITY_WORDS.get(value, value)
+    if n is not None and not isinstance(value, str):
+        shown = f"{n:,.0f}" if float(n).is_integer() or abs(n) >= 100 else f"{n:,.2f}"
     return f"{label} ({shown}) matches past fraud cases"
 
 

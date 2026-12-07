@@ -35,6 +35,7 @@ import { Alert } from '../../components/ui/Alert'
 import { LoadingState } from '../../components/ui/LoadingSpinner'
 import { ScoreExplanation } from '../../components/ai/ScoreExplanation'
 import { VehicleChecksPanel } from '../../components/investigations/VehicleChecksPanel'
+import { SettlementPanel } from '../../components/settlements/SettlementPanel'
 import { usePolling } from '../../hooks/usePolling'
 
 const mapClaim = (c) => ({
@@ -488,6 +489,7 @@ export function ClaimDetails() {
         </div>
       )}
 
+      {canViewAI && <SettlementPanel claimId={claim.id} canApprove={canManageAssignments} />}
       {canViewAI && <VehicleChecksPanel claimId={claim.id} />}
 
       {error && (
@@ -761,8 +763,18 @@ export function ClaimDetails() {
                         <div className="text-2xl font-bold text-purple-900 mt-1">{claim.aiAssessment.totalLossProbability}%</div>
                       </div>
                       <div className="p-4 bg-emerald-50/70 border border-emerald-100 rounded-xl">
-                        <span className="text-xs font-semibold text-emerald-700 uppercase">AI Confidence</span>
-                        <div className="text-2xl font-bold text-emerald-800 mt-1">{claim.aiAssessment.confidence == null ? 'N/A' : `${claim.aiAssessment.confidence}%`}</div>
+                        {claim.aiAssessment.confidence == null ? (
+                          <>
+                            <span className="text-xs font-semibold text-emerald-700 uppercase" title="The models do not produce a calibrated confidence value, so none is shown.">Final decision</span>
+                            <div className="text-lg font-bold text-emerald-800 mt-1">Human review</div>
+                            <div className="text-xs text-emerald-700 mt-0.5">AI ranks, a person decides</div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-xs font-semibold text-emerald-700 uppercase">AI Confidence</span>
+                            <div className="text-2xl font-bold text-emerald-800 mt-1">{`${claim.aiAssessment.confidence}%`}</div>
+                          </>
+                        )}
                       </div>
                     </div>
 

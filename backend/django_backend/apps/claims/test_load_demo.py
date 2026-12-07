@@ -13,6 +13,7 @@ from apps.claims.models import Claim, ClaimStatusHistory, ClaimTimeline
 from apps.claims.tests import make_customer_records
 from apps.investigations.models import FraudAlert, Investigation
 from apps.policies.models import Policy
+from apps.settlements.models import PaymentStatus, Settlement, SettlementPayment, SettlementStatus
 from apps.vehicles.models import Vehicle
 
 
@@ -53,6 +54,8 @@ class LoadDemoTests(TestCase):
             'timeline': ClaimTimeline.objects.count(),
             'assessments': ClaimAssessment.objects.count(),
             'investigations': Investigation.objects.count(),
+            'settlements': Settlement.objects.count(),
+            'payments': SettlementPayment.objects.count(),
         }
 
     def test_creates_logins_claims_and_assessments(self, _assess):
@@ -82,6 +85,21 @@ class LoadDemoTests(TestCase):
         self.assertEqual(theft.fraud_alert.assigned_investigator, investigator)
         late = Claim.objects.get(claim_number='DEMO-CLM-0003')
         self.assertGreater((late.submitted_at.date() - late.incident_date).days, 30)
+
+    def test_creates_one_paid_and_one_pending_settlement(self, _assess):
+        self.load()
+        paid = Settlement.objects.get(claim__claim_number='DEMO-CLM-0001')
+        self.assertEqual(paid.status, SettlementStatus.PAID)
+        self.assertEqual(paid.payment_status, PaymentStatus.COMPLETED)
+        self.assertEqual(paid.payments.count(), 1)
+        # Maker-checker: prepared by the employee, approved by someone else.
+        self.assertEqual(paid.created_by.email, f'employee@{DEMO_DOMAIN}')
+        self.assertEqual(paid.approved_by.email, f'admin@{DEMO_DOMAIN}')
+        pending = Settlement.objects.get(claim__claim_number='DEMO-CLM-0005')
+        self.assertEqual(pending.status, SettlementStatus.CALCULATED)
+        self.assertIsNone(pending.approved_by)
+        for settlement in (paid, pending):
+            self.assertEqual(settlement.approved_amount, Decimal(settlement.payout_calculation['payout']))
 
     def test_second_run_does_not_duplicate(self, _assess):
         self.load()
