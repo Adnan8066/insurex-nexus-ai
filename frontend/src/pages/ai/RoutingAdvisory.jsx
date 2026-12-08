@@ -223,7 +223,7 @@ export function RoutingAdvisory() {
                     <input className="input-field mt-1" type="number" min="0" step="1" required value={agent.queue_length} onChange={(event) => updateAgent(index, 'queue_length', event.target.value)} />
                   </label>
                   <label className="text-sm font-medium text-gray-700">Workload
-                    <input className="input-field mt-1" type="number" min="0" step="0.1" required value={agent.workload} onChange={(event) => updateAgent(index, 'workload', event.target.value)} />
+                    <input className="input-field mt-1" type="number" min="0" step="any" required value={agent.workload} onChange={(event) => updateAgent(index, 'workload', event.target.value)} />
                   </label>
                   <label className="text-sm font-medium text-gray-700">Skill tier (1–5)
                     <input className="input-field mt-1" type="number" min="1" max="5" step="1" required value={agent.skill_tier} onChange={(event) => updateAgent(index, 'skill_tier', event.target.value)} />
