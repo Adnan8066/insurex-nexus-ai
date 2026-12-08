@@ -46,7 +46,9 @@ def main() -> int:
     build_url = os.environ.get("BUILD_URL")
     artifact_name = f"insurex-nexus-ai-{build_number}-{commit[:12]}.zip"
     node_version = subprocess.check_output(["node", "--version"], cwd=repo, text=True).strip()
-    npm_version = subprocess.check_output(["npm", "--version"], cwd=repo, text=True).strip()
+    # On Windows npm is npm.cmd, which CreateProcess does not find by the bare name "npm".
+    npm = shutil.which("npm") or "npm"
+    npm_version = subprocess.check_output([npm, "--version"], cwd=repo, text=True).strip()
 
     artifact_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="insurex-release-") as temporary:

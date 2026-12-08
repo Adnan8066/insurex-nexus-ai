@@ -47,10 +47,10 @@ describe('collision damage in the claim wizard', () => {
       claim_number: 'CLM-TEST',
       vehicle_damage,
       reported_damage_estimate: vehicle_damage && {
-        total: 1229,
+        total: 2200,
         line_items: [
-          { part: 'front_bumper', severity: 'moderate', cost: 531 },
-          { part: 'left_headlight', severity: 'severe', cost: 698 },
+          { part: 'left_rear_door', severity: 'moderate', cost: 825 },
+          { part: 'right_rear_door', severity: 'severe', cost: 1375 },
         ],
       },
     }))
@@ -58,27 +58,27 @@ describe('collision damage in the claim wizard', () => {
 
   it('requires a rating for each selected part and shows the returned estimate', async () => {
     await enterCollisionDetails()
-    checkPart('Front bumper')
-    checkPart('Left headlight')
+    checkPart('Left rear door')
+    checkPart('Right rear door')
     checkPart('Fender')
-    ratePart('Front bumper', 'Moderate')
+    ratePart('Left rear door', 'Moderate')
     ratePart('Fender', 'Minor')
     next()
     expect(screen.getByText(/Choose a damage severity for each affected vehicle part/)).toBeInTheDocument()
-    ratePart('Left headlight', 'Severe')
+    ratePart('Right rear door', 'Severe')
     checkPart('Fender')
     next()
 
     const review = screen.getByRole('region', { name: 'Review your claim' })
-    expect(within(review).getByText('Left headlight')).toBeInTheDocument()
+    expect(within(review).getByText('Right rear door')).toBeInTheDocument()
     expect(within(review).getByText('Severe')).toBeInTheDocument()
     expect(within(review).queryByText('Fender')).not.toBeInTheDocument()
     submitClaim()
 
     expect(await screen.findByText('Preliminary repair estimate')).toBeInTheDocument()
-    expect(screen.getByText('$1,229')).toBeInTheDocument()
+    expect(screen.getByText('$2,200')).toBeInTheDocument()
     expect(claimService.createClaim).toHaveBeenCalledWith(expect.objectContaining({
-      vehicle_damage: { front_bumper: 'moderate', left_headlight: 'severe' },
+      vehicle_damage: { left_rear_door: 'moderate', right_rear_door: 'severe' },
     }), expect.any(String))
   })
 
@@ -87,6 +87,8 @@ describe('collision damage in the claim wizard', () => {
     checkPart('Front bumper')
     ratePart('Front bumper', 'Severe')
     previous()
+    expect(screen.queryByLabelText('Type of place')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('ZIP code where it happened')).not.toBeInTheDocument()
     fill('Incident Type', 'hail')
     next()
     expect(screen.queryByRole('checkbox', { name: 'Front bumper' })).not.toBeInTheDocument()
@@ -94,7 +96,10 @@ describe('collision damage in the claim wizard', () => {
     expect(screen.queryByText('Reported vehicle damage')).not.toBeInTheDocument()
     submitClaim()
     expect(await screen.findByText('Your claim has been submitted')).toBeInTheDocument()
-    expect(claimService.createClaim.mock.calls[0][0]).not.toHaveProperty('vehicle_damage')
+    const [payload] = claimService.createClaim.mock.calls[0]
+    expect(payload).not.toHaveProperty('vehicle_damage')
+    expect(payload).not.toHaveProperty('loss_location_type')
+    expect(payload).not.toHaveProperty('loss_zip')
   })
 
   it('reuses the same submission key after a timeout', async () => {

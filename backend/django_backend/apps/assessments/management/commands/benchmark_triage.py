@@ -65,7 +65,6 @@ class Command(BaseCommand):
                                  'to this heuristic JSON, and compare it with the current one')
 
     def handle(self, *args, **options):
-        from common import fraud_features as v1
         from common import fraud_features_v2 as v2
 
         started = time.time()

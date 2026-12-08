@@ -12,17 +12,22 @@ pipeline {
         VERCEL_ORG_ID = 'team_tsdmPCGWG0dMP1ITEcvbXQPX'
         VERCEL_PROJECT_ID = 'prj_EZftvB16EzXtm3QVD4P1i4x7TMJs'
         VERCEL_CLI = '68.2.0'
+        // Python environments are cached outside the workspace and reused while the requirement
+        // files are unchanged (scripts/ci_venv.py), so builds do not reinstall torch every time.
+        BACKEND_VENV = 'C:\\insurex-ci-cache\\backend-venv'
+        DATA_VENV = 'C:\\insurex-ci-cache\\data-venv'
     }
 
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
         timestamps()
-        timeout(time: 120, unit: 'MINUTES')
+        timeout(time: 180, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     parameters {
+        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Also build the container and deploy to Render and Vercel. Needs Docker running and the Render, Vercel and smoke-test credentials in Jenkins.')
         booleanParam(name: 'BOOTSTRAP_ONLY', defaultValue: false, description: 'Build and push the first GHCR image without deploying; use once while creating the Render image-backed services.')
     }
 
@@ -92,21 +97,18 @@ pipeline {
                     // The Jenkins Windows agent must expose Python 3.12 as `python` on PATH;
                     // the Python Launcher (`py`) is not installed on every agent.
                     bat 'python -c "import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 12))"'
-                    bat 'python -m venv .venv'
-                    bat '.venv\\Scripts\\python.exe -m pip install --upgrade pip'
-                    bat '.venv\\Scripts\\python.exe -m pip install -r requirements.txt'
-                    bat '.venv\\Scripts\\python.exe -m pip install pip-audit'
-                    bat '.venv\\Scripts\\python.exe -m pip freeze > ..\\ml\\models\\python_environment.txt'
-                    bat '.venv\\Scripts\\python.exe -m ruff check apps common config'
-                    bat '.venv\\Scripts\\pip-audit.exe -r requirements.txt'
-                    bat '.venv\\Scripts\\python.exe manage.py check'
-                    bat '.venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run'
-                    bat '.venv\\Scripts\\python.exe manage.py spectacular --validate --file "%TEMP%\\insurex-openapi-schema.yml"'
+                    bat 'python ..\\..\\scripts\\ci_venv.py "%BACKEND_VENV%" requirements.txt --extra pip-audit'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" -m pip freeze > ..\\ml\\models\\python_environment.txt'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" -m ruff check apps common config'
+                    bat '"%BACKEND_VENV%\\Scripts\\pip-audit.exe" -r requirements.txt'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py check'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py makemigrations --check --dry-run'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py spectacular --validate --file "%TEMP%\\insurex-openapi-schema.yml"'
                     withEnv(['DJANGO_SETTINGS_MODULE=config.settings']) {
-                        bat '.venv\\Scripts\\coverage.exe run --source=apps -m pytest --junitxml=TEST-django.xml'
+                        bat '"%BACKEND_VENV%\\Scripts\\coverage.exe" run --source=apps -m pytest --junitxml=TEST-django.xml'
                     }
-                    bat '.venv\\Scripts\\coverage.exe report -m --fail-under=0'
-                    bat '.venv\\Scripts\\coverage.exe xml -o coverage.xml'
+                    bat '"%BACKEND_VENV%\\Scripts\\coverage.exe" report -m --fail-under=0'
+                    bat '"%BACKEND_VENV%\\Scripts\\coverage.exe" xml -o coverage.xml'
                 }
             }
             post {
@@ -125,7 +127,7 @@ pipeline {
             steps {
                 dir('backend') {
                     // Reuses the backend venv (gymnasium, stable-baselines3, torch, pytest).
-                    bat 'django_backend\\.venv\\Scripts\\python.exe -m pytest rl\\tests -q -p no:cacheprovider'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" -m pytest rl\\tests -q -p no:cacheprovider'
                 }
             }
         }
@@ -138,11 +140,9 @@ pipeline {
                     // is too small: the repair-cost model then fails its gate against the median baseline.
                     // Generated files are not committed.
                     bat 'python -c "import sys; print(sys.version); sys.exit(sys.version_info[:2] != (3, 12))"'
-                    bat 'python -m venv .venv'
-                    bat '.venv\\Scripts\\python.exe -m pip install --upgrade pip'
-                    bat '.venv\\Scripts\\python.exe -m pip install -r requirements.txt'
-                    bat '.venv\\Scripts\\python.exe -m motorsynth.generate config.yaml --terms 300000 --out sample'
-                    bat '.venv\\Scripts\\python.exe checks.py sample'
+                    bat 'python ..\\..\\..\\scripts\\ci_venv.py "%DATA_VENV%" requirements.txt'
+                    bat '"%DATA_VENV%\\Scripts\\python.exe" -m motorsynth.generate config.yaml --terms 300000 --out sample'
+                    bat '"%DATA_VENV%\\Scripts\\python.exe" checks.py sample'
                 }
             }
             post {
@@ -155,7 +155,7 @@ pipeline {
         stage('Validate Training Data') {
             steps {
                 dir('backend\\django_backend') {
-                    bat '.venv\\Scripts\\python.exe manage.py mlops_ci_check --phase data'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py mlops_ci_check --phase data'
                 }
             }
         }
@@ -163,7 +163,7 @@ pipeline {
         stage('Bundled Data Shift Diagnostic') {
             steps {
                 dir('backend\\django_backend') {
-                    bat '.venv\\Scripts\\python.exe manage.py mlops_ci_check --phase drift'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py mlops_ci_check --phase drift'
                 }
             }
         }
@@ -173,8 +173,8 @@ pipeline {
                 dir('backend\\django_backend') {
                     // Interim: trains on the original US-dollar files in backend/data/ until the
                     // models move to Lumora features (docs/US_MIGRATION_PLAN.md, Phase 3).
-                    bat '.venv\\Scripts\\python.exe manage.py train_project_models'
-                    bat '.venv\\Scripts\\python.exe manage.py mlops_ci_check --phase explainability'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py train_project_models'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py mlops_ci_check --phase explainability'
                 }
             }
         }
@@ -184,8 +184,8 @@ pipeline {
                 dir('backend') {
                     // The fraud and repair-cost models the app uses for claims filed in it, trained on the
                     // Lumora book generated above and installed for the quality gates (--promote).
-                    bat 'django_backend\\.venv\\Scripts\\python.exe ml\\lumora\\train_fraud_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_fraud --promote'
-                    bat 'django_backend\\.venv\\Scripts\\python.exe ml\\lumora\\train_repair_cost_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_repair_cost --promote'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" ml\\lumora\\train_fraud_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_fraud --promote'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" ml\\lumora\\train_repair_cost_model.py --data data\\us\\sample --out ml\\lumora\\runs\\ci_repair_cost --promote'
                 }
             }
         }
@@ -193,7 +193,7 @@ pipeline {
         stage('Model Quality Gates and Manifest') {
             steps {
                 dir('backend\\django_backend') {
-                    bat '.venv\\Scripts\\python.exe manage.py mlops_ci_check --phase quality'
+                    bat '"%BACKEND_VENV%\\Scripts\\python.exe" manage.py mlops_ci_check --phase quality'
                 }
             }
             post {
@@ -207,7 +207,7 @@ pipeline {
             steps {
                 // The packager exports committed backend files and explicitly adds this build's
                 // frontend output, trained models, dependency records, and release manifest.
-                bat 'backend\\django_backend\\.venv\\Scripts\\python.exe scripts\\package_release.py'
+                bat '"%BACKEND_VENV%\\Scripts\\python.exe" scripts\\package_release.py'
             }
             post {
                 success {
@@ -218,7 +218,7 @@ pipeline {
 
         stage('Build Immutable Container') {
             when {
-                expression { env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main' }
+                expression { params.DEPLOY && (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') }
             }
             steps {
                 script {
@@ -236,7 +236,7 @@ pipeline {
 
         stage('Deploy to Staging') {
             when {
-                expression { (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
+                expression { params.DEPLOY && (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
             }
             steps {
                 withCredentials([
@@ -269,7 +269,7 @@ pipeline {
 
         stage('Approve Production Release') {
             when {
-                expression { (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
+                expression { params.DEPLOY && (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
             }
             steps {
                 input message: "Staging passed for ${env.GIT_COMMIT?.take(12)}. Promote this exact release to production?", ok: 'Deploy production'
@@ -278,7 +278,7 @@ pipeline {
 
         stage('Deploy and Verify Production') {
             when {
-                expression { (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
+                expression { params.DEPLOY && (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main') && !params.BOOTSTRAP_ONLY }
             }
             steps {
                 withCredentials([
