@@ -60,7 +60,6 @@ class Command(BaseCommand):
                             help='Newest share of claims to test on; keep it equal to training')
 
     def handle(self, *args, **options):
-        from common import fraud_features as v1
         from common import fraud_features_v2 as v2
 
         started = time.time()
