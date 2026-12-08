@@ -22,10 +22,6 @@ _MODEL_FILES = {
     # US repair-cost model trained on Lumora (backend/ml/lumora/train_repair_cost_model.py --promote).
     "lumora_repair_cost": "lumora_repair_cost.joblib",
 }
-# US dollars per unit of the training data's currency. The models are trained on US-dollar data
-# (data/insurance_claims.csv and fraud_oracle.csv until the Lumora models replace them), so the
-# default is 1.
-CURRENCY_PER_DATASET_UNIT = float(os.environ.get("ML_CURRENCY_PER_DATASET_UNIT", "1"))
 _models = {name: None for name in _MODEL_FILES}
 _model_mtimes = {}
 _model_load_errors = {}
@@ -183,11 +179,6 @@ def _input_frame(claim_data, feature_names):
     return pd.DataFrame([{name: claim_data.get(name) for name in feature_names}], columns=feature_names)
 
 
-def _currency_factor(claim_data):
-    """App claims carry the rate their amounts were divided by; dataset rows need none."""
-    return float(claim_data.get("_currency_factor") or 1.0)
-
-
 def _model_features(model, default):
     """Columns the artifact was trained on; older artifacts fall back to the default list."""
     names = getattr(model, "feature_names_in_", None)
@@ -287,7 +278,7 @@ def predict_repair_cost_ml(claim_data):
         raise MLModelUnavailable(_unavailable_model_message("repair_cost", "The trained repair-cost model is not available. Train the project models before assessing this claim."))
     try:
         frame = _input_frame(claim_data, _model_features(model, _INSURANCE_FEATURES))
-        prediction = max(0.0, float(model.predict(frame)[0])) * _currency_factor(claim_data)
+        prediction = max(0.0, float(model.predict(frame)[0]))
         return {
             "cost": round(prediction, 2),
             "breakdown": {},
@@ -643,12 +634,6 @@ def get_model_version():
     return "unknown"
 
 
-def _vehicle_fraud_report():
-    """Training report of the Indian vehicle fraud model, or None before it is trained."""
-    from apps.assessments.vehicle_fraud import training_report
-    return training_report()
-
-
 def get_model_status():
     models = load_models()
     report_path = os.path.join(MODELS_DIR, "training_report.json")
@@ -679,7 +664,6 @@ def get_model_status():
         "lumora_repair_cost_model": None if models["lumora_repair_cost"] is None else {
             key: models["lumora_repair_cost"].get(key) for key in ("feature_set", "trained_at", "metrics")
         },
-        "vehicle_fraud_model": _vehicle_fraud_report(),
         "model_load_errors": dict(_model_load_errors),
         "training_report": report,
     }

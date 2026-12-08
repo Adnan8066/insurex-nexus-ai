@@ -28,7 +28,7 @@ A detailed, code-derived reference for the whole repository: architecture, every
 
 ## 1. What the system does
 
-InsureX Nexus AI is an AI-assisted **motor insurance** platform aimed at the Indian market (INR, +91 phones, km odometers, state codes like MH/KA). It covers the full policy-to-claim lifecycle:
+InsureX Nexus AI is an AI-assisted **motor insurance** platform aimed at the US personal auto market (USD, US phone numbers, miles odometers, two-letter state codes). It covers the full policy-to-claim lifecycle:
 
 | Area | Capability |
 |---|---|
@@ -87,7 +87,7 @@ InsureX Nexus AI is an AI-assisted **motor insurance** platform aimed at the Ind
 │   │   │                         notifications, support, profile, settings
 │   │   ├── components/           layout, ui, charts, tables, forms, auth
 │   │   ├── constants/domain.js   mirrors Django choice values
-│   │   ├── data/policyTiers.js   8 illustrative Indian motor tiers
+│   │   ├── data/policyTiers.js   US personal auto plans (liability, full coverage and others)
 │   │   └── utils/                helpers.js, claimPermissions.js
 │   ├── vercel.json               SPA rewrite
 │   └── .env.example              VITE_API_BASE_URL
@@ -408,7 +408,7 @@ Strongest fraud associations in Fraud Oracle (Cramér's V): PolicyType 0.168, Ba
 
 ### Training pipeline (`python manage.py train_project_models`)
 
-The current artifacts come from this command, which by default trains on the synthetic Indian rupee datasets `backend/data/india/india_insurance_claims.csv` and `india_fraud_oracle.csv` (same column layouts as the US files above). The US-dollar files can still be passed with `--insurance-file` / `--fraud-file`, but those models need `ML_CURRENCY_PER_DATASET_UNIT=83`.
+The current artifacts come from this command, which by default trains on the US-dollar files `backend/data/insurance_claims.csv` and `backend/data/fraud_oracle.csv`. Other files can be passed with `--insurance-file` / `--fraud-file`.
 
 **Preprocessing** (inside each saved pipeline): numeric → median impute + StandardScaler; categorical → most-frequent impute + OneHotEncoder(ignore unknown).
 

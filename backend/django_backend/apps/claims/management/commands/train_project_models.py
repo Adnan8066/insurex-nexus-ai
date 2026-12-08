@@ -470,7 +470,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         backend_dir = settings.BASE_DIR.parent
-        # Defaults are the original US-dollar datasets, matching ML_CURRENCY_PER_DATASET_UNIT=1
+        # Defaults are the original US-dollar datasets
         # in ml_service.py. They are an interim source: the US migration (docs/US_MIGRATION_PLAN.md,
         # Phase 3) replaces them with features built from the Lumora data in data/us/.
         data_dir = backend_dir / "data"

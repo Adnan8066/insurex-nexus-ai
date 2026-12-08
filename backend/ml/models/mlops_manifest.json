@@ -47,7 +47,7 @@
       "sha256": "e82515903adfff6ba8607fd345220c0aba4ed522bc07bbeb6833503f39790e92"
     }
   },
-  "created_at": "2026-12-07T09:35:09.998758+00:00",
+  "created_at": "2026-12-07T17:20:17.451032+00:00",
   "datasets": {
     "fraud_oracle.csv": {
       "columns": 33,
@@ -72,14 +72,14 @@
       "sha256": "be11b9370c0cda353a4519832803d07bb90a494e91dfd9d56a85aa4093ba5378"
     }
   },
-  "git_revision": "1b6c8f0b1653d0d858677722a49cebd01381b8e1",
+  "git_revision": "9eb3344d0c24994cdaceff2ceeb5840b1e8ae6a1",
   "python_version": "3.12.10",
   "reports": {
-    "data_validation.json": "8a6d99f46723e20e9e5e4f763fdf6ede1e0bfbddfb6d769fe7325f0d5d609d3e",
+    "data_validation.json": "e4afbedb7a59488daf27f53ea250c9ca1edf39696ace83728eb3745197fd65d0",
     "lumora_fraud_report.json": "fecd284e5aabe0d3bb2fc398a8a25433e1ecf86ef0e53e5cb023a2152204bd8c",
     "lumora_fraud_v2_report.json": "7088f601e1268eca006c3a65cee3ba0df95274ec84a71f63bf9112466c53e189",
     "lumora_repair_cost_report.json": "7358b9c9f6244e5b0b562f16b78de4b61e21ffe75b4e7c31b591b60f211e7134",
-    "model_quality_gate.json": "088f0d062495461c26c5f93b9b2cefbc51e82171fe5ce5cce0cdc3e3bb440103",
+    "model_quality_gate.json": "53773720c3e49b5fec10abdf931e874dc0f034881e515fba30ca8a0ba89b7b86",
     "training_report.json": "9b5ec80ffc99f52c78c947dbd8c5c08c3f897c6eac6848ce6b4ae11f952f0738"
   },
   "requirements_sha256": "0f106e765c53d9c63bd911916b3df9ab1d27381f4cff99adec43540f403d84bb"

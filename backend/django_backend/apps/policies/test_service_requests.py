@@ -25,7 +25,7 @@ class ServiceRequestTests(TestCase):
             username='svcadmin', email='svcadmin@insure.com', password='x', role=Role.ADMIN,
         )
         self.vehicle = Vehicle.objects.create(
-            customer=self.customer, make='Tata', model='Punch', year=2025, vin='MAT3SVC00000001AA',
+            customer=self.customer, make='Toyota', model='RAV4', year=2025, vin='MAT3SVC00000001AA',
             color='Silver', license_plate='KL 07 S 2637', license_state='KL', current_mileage=2995,
         )
         today = date.today()
@@ -70,7 +70,7 @@ class ServiceRequestTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(self.approve(response.json()['id']).status_code, 200)
         self.vehicle.refresh_from_db()
-        self.assertEqual((self.vehicle.color, self.vehicle.current_mileage, self.vehicle.make), ('Red', 4000, 'Tata'))
+        self.assertEqual((self.vehicle.color, self.vehicle.current_mileage, self.vehicle.make), ('Red', 4000, 'Toyota'))
 
     def test_vehicle_change_needs_a_valid_field(self):
         self.assertEqual(self.submit('vehicle_change', vehicle={'make': 'Nope'}).status_code, 400)

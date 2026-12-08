@@ -54,7 +54,7 @@ function claimFixture(overrides = {}) {
     incident_date: '2026-11-10',
     incident_type: 'collision',
     incident_severity: 'minor',
-    location: 'Kochi, Kerala',
+    location: 'Columbus, Ohio',
     claim_amount: '25000.00',
     priority: 'medium',
     description: 'Rear bumper hit while reversing in a parking lot.',
@@ -90,7 +90,7 @@ describe('ClaimDetails incident narrative', () => {
     await openIncidentTab()
 
     expect(await screen.findByText('Rear bumper hit while reversing in a parking lot.')).toBeInTheDocument()
-    expect(screen.getByText(/Kochi, Kerala/)).toBeInTheDocument()
+    expect(screen.getByText(/Columbus, Ohio/)).toBeInTheDocument()
     expect(screen.queryByText(/Vehicle was operating under normal conditions/)).not.toBeInTheDocument()
   })
 

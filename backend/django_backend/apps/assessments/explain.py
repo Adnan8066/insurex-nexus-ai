@@ -270,7 +270,6 @@ def explain_assessment(claim, predicted_cost, fraud_score, total_loss):
 _FRAUD_MODEL_LABELS = {
     'lumora_fraud_v2': 'US fraud model v2',
     'lumora_fraud': 'US fraud model v1',
-    'vehicle_fraud': 'Vehicle fraud model',
 }
 _FRAUD_STAGE_LABELS = {'early': 'early stage', 'documents': 'documents stage'}
 

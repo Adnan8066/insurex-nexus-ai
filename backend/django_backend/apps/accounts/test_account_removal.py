@@ -88,7 +88,7 @@ class AccountRemovalHistoryTests(APITestCase):
             premium=Decimal('1000'), deductible=Decimal('100'),
         )
         self.vehicle = Vehicle.objects.create(
-            customer=self.customer, policy=self.policy, make='Maruti', model='Swift', year=2020,
+            customer=self.customer, policy=self.policy, make='Toyota', model='Corolla', year=2020,
             vin='VINDEL00000000001', color='White', license_plate='KL01AB1234', license_state='KL',
         )
         self.claim = Claim.objects.create(
@@ -118,7 +118,7 @@ class AccountRemovalHistoryTests(APITestCase):
     def test_customer_with_only_a_vehicle_is_kept(self):
         loner = User.objects.create_user(username='lone', email='lone@example.com', password='x', role='customer')
         Vehicle.objects.create(
-            customer=loner, make='Tata', model='Nexon', year=2022, vin='VINDEL00000000002',
+            customer=loner, make='Honda', model='Civic', year=2022, vin='VINDEL00000000002',
             color='Blue', license_plate='KL07CD5678', license_state='KL',
         )
         response = self.client.delete(delete_url(loner))

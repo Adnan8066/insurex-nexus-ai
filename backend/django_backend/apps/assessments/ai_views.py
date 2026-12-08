@@ -22,7 +22,6 @@ from ml_service import (
     total_loss_features,
     total_loss_threshold,
     MLModelUnavailable,
-    CURRENCY_PER_DATASET_UNIT,
 )
 from .explain import explain_assessment
 from .fraud_rules import (
@@ -229,9 +228,8 @@ def detect_fraud_internal(claim):
 
 def _model_fraud_result(claim):
     """App claims use the US fraud model trained on Lumora, which reads the same inputs in
-    training and here (common/fraud_features.py). Without it, they fall back to the model trained
-    on this app's investigated Indian claims, then the dataset models. Rows seeded from the old
-    CSV datasets keep the dataset models that match their columns."""
+    training and here (common/fraud_features.py). Without it, they fall back to the dataset models.
+    Rows seeded from the old CSV datasets keep the dataset models that match their columns."""
     if not (claim.ai_assessment or {}).get('source_data'):
         from ml_service import (MLModelUnavailable, lumora_fraud_available, lumora_fraud_v2_artifact,
                                 lumora_fraud_v2_available, score_lumora_fraud, score_lumora_fraud_v2)
@@ -254,10 +252,6 @@ def _model_fraud_result(claim):
         if lumora_fraud_available():
             from .fraud_input import fraud_features_for_claim
             return dict(score_lumora_fraud(fraud_features_for_claim(claim)))
-        from . import vehicle_fraud
-        result = vehicle_fraud.score_claim(claim)
-        if result is not None:
-            return dict(result)
     return dict(detect_fraud_ml(claim_model_input(claim)))
 
 
@@ -309,7 +303,6 @@ def claim_model_input(claim):
         'major': 'Major Damage',
         'total_loss': 'Total Loss',
     }
-    rate = CURRENCY_PER_DATASET_UNIT
     vehicle = claim.vehicle
     policy = claim.policy
     customer_age = None
@@ -322,10 +315,9 @@ def claim_model_input(claim):
 
     return {
         '_source_dataset': 'insurance_claims',
-        '_currency_factor': rate,
         'age': customer_age,
-        'policy_deductable': float(policy.deductible or 0) / rate,
-        'policy_annual_premium': float(policy.premium or 0) / rate,
+        'policy_deductable': float(policy.deductible or 0),
+        'policy_annual_premium': float(policy.premium or 0),
         'incident_type': incident_types.get(claim.incident_type, 'Other'),
         'incident_severity': severities.get(claim.incident_severity, 'Minor Damage'),
         'number_of_vehicles_involved': claim.number_of_vehicles,
@@ -336,7 +328,7 @@ def claim_model_input(claim):
         'auto_make': vehicle.make,
         'auto_model': vehicle.model,
         'auto_year': vehicle.year,
-        'total_claim_amount': float(claim.claim_amount or 0) / rate,
+        'total_claim_amount': float(claim.claim_amount or 0),
         'total_loss_input': total_loss_features(
             incident_type=claim.incident_type,
             vehicles_involved=claim.number_of_vehicles,
