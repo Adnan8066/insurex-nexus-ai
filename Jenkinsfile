@@ -46,7 +46,10 @@ pipeline {
                     script {
                         try {
                             deleteDir()
-                            checkout scm
+                            // With skipDefaultCheckout, Jenkins does not set GIT_BRANCH by itself, so
+                            // the deploy stages' main-branch check would always be false.
+                            def scmVars = checkout scm
+                            env.GIT_BRANCH = scmVars.GIT_BRANCH
                         } catch (err) {
                             sleep time: 5, unit: 'SECONDS'
                             throw err
