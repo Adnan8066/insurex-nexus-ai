@@ -17,7 +17,7 @@ import { Button } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/forms/FormFields'
 import { VehicleDamageFields, VehicleDamageSummary } from '../../components/claims/VehicleDamage'
 import {
-  FAULT_OPTIONS, INCIDENT_SEVERITIES, INCIDENT_TYPES, LOSS_LOCATION_TYPES, POLICY_TYPES, REPORT_CHANNELS,
+  FAULT_OPTIONS, INCIDENT_SEVERITIES, INCIDENT_TYPES, POLICY_TYPES, REPORT_CHANNELS,
   REPORTED_BY_OPTIONS, US_STATES, labelFor,
 } from '../../constants/domain'
 import { formatCurrency, formatDate } from '../../utils/helpers'
@@ -123,8 +123,6 @@ export function SubmitClaim() {
     description: '',
     // US first notice of loss
     lossState: '',
-    lossZip: '',
-    lossLocationType: '',
     faultIndicator: '',
     operatorListed: 'yes',
     operatorAge: '',
@@ -263,8 +261,6 @@ export function SubmitClaim() {
     estimated_repair_cost: Number(formData.claimAmount),
     description: formData.description,
     loss_state: formData.lossState,
-    loss_zip: formData.lossZip.trim(),
-    loss_location_type: formData.lossLocationType,
     fault_indicator: formData.incidentType === 'collision' ? formData.faultIndicator : '',
     operator_listed: { yes: true, no: false }[formData.operatorListed] ?? null,
     operator_age: formData.operatorAge === '' ? null : Number(formData.operatorAge),
@@ -293,8 +289,6 @@ export function SubmitClaim() {
         message = 'Enter at least one vehicle involved in the incident.'
       } else if (!formData.lossState) {
         message = 'Select the state where the incident happened.'
-      } else if (formData.lossZip.trim() && !/^\d{5}$/.test(formData.lossZip.trim())) {
-        message = 'Enter a 5-digit ZIP code, or leave it empty if you do not know it.'
       } else if (formData.incidentType === 'collision' && !formData.faultIndicator) {
         message = 'Tell us who caused the collision.'
       }
@@ -573,15 +567,6 @@ export function SubmitClaim() {
                     required
                   />
                   <Select
-                    label="Type of place"
-                    name="lossLocationType"
-                    value={formData.lossLocationType}
-                    onChange={handleChange}
-                    options={LOSS_LOCATION_TYPES}
-                    placeholder="Choose if you know it"
-                    allowEmpty
-                  />
-                  <Select
                     label="State where it happened"
                     name="lossState"
                     value={formData.lossState}
@@ -589,16 +574,6 @@ export function SubmitClaim() {
                     options={US_STATES}
                     placeholder="Select a state"
                     required
-                  />
-                  <Input
-                    label="ZIP code where it happened"
-                    name="lossZip"
-                    inputMode="numeric"
-                    maxLength={5}
-                    placeholder="e.g. 43215"
-                    hint="Optional. Repair costs vary by area."
-                    value={formData.lossZip}
-                    onChange={handleChange}
                   />
                   {formData.incidentType === 'collision' && (
                     <Select

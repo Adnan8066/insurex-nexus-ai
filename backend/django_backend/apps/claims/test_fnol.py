@@ -64,7 +64,10 @@ class FirstReportApiTests(ClaimTestBase):
         self.assertIsNone(response.json()['reported_damage_estimate'])
 
     def test_collision_damage_is_saved_and_priced_on_the_server(self):
-        damage = {'front_bumper': 'moderate', 'left_headlight': 'severe', 'other': 'minor'}
+        damage = {
+            'front_bumper': 'moderate', 'left_headlight': 'severe',
+            'left_rear_door': 'moderate', 'right_rear_door': 'severe', 'other': 'minor',
+        }
         client = self.as_user(self.customer)
         response = client.post('/api/v1/claims/', self.us_payload(
             vehicle_damage=damage, reported_damage_estimate={'total': 1}), format='json')
@@ -73,10 +76,12 @@ class FirstReportApiTests(ClaimTestBase):
         self.assertEqual(claim.vehicle_damage, damage)
 
         estimate = {
-            'total': 1229,
+            'total': 3429,
             'line_items': [
                 {'part': 'front_bumper', 'severity': 'moderate', 'cost': 531},
                 {'part': 'left_headlight', 'severity': 'severe', 'cost': 698},
+                {'part': 'left_rear_door', 'severity': 'moderate', 'cost': 825},
+                {'part': 'right_rear_door', 'severity': 'severe', 'cost': 1375},
                 {'part': 'other', 'severity': 'minor', 'cost': None},
             ],
         }

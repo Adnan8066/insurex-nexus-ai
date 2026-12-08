@@ -11,7 +11,7 @@ export function VehicleDamageFields({ damage, onTogglePart, onChangeSeverity }) 
         <p id="vehicle-damage-hint" className="mt-1 text-sm text-gray-600">
           Select all the parts you can identify on your insured vehicle. You can skip this if you&apos;re unsure.
         </p>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {VEHICLE_PARTS.map(({ value, label }) => (
             <label key={value} className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-800 hover:bg-gray-50">
               <input
