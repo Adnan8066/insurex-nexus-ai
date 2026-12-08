@@ -255,7 +255,7 @@ $env:JOBLIB_MULTIPROCESSING = "0"; python manage.py train_project_models
 
 ### Triage priority score
 
-The stored `fraud_risk_score` is the **Triage Priority Score (Heuristic v1)**. It combines the model score with the rule-based red flags in `apps/assessments/triage_heuristic_v1.json`. A high score means "review first", not "fraud". A fraud finding is recorded only when an investigator completes a case with an outcome, which also sets the claim's `fraud_outcome`. Customers never receive any score field. See [docs/TRIAGE_SCORE_ROLLOUT.md](docs/TRIAGE_SCORE_ROLLOUT.md).
+The stored `fraud_risk_score` is the **Triage Priority Score (Heuristic v2)**. It combines the model score with the rule-based red flags in `apps/assessments/triage_heuristic_v2.json`, whose points were fitted on Lumora training claims. `python manage.py benchmark_triage` measures the stored score on held-out claims and writes `backend/ml/models/benchmark_report.json`. A high score means "review first", not "fraud". A fraud finding is recorded only when an investigator completes a case with an outcome, which also sets the claim's `fraud_outcome`. Customers never receive any score field. See [docs/TRIAGE_SCORE_ROLLOUT.md](docs/TRIAGE_SCORE_ROLLOUT.md).
 
 ### RL claim routing
 

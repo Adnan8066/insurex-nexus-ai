@@ -2,9 +2,33 @@
 
 ## What the score means
 
-The **Triage Priority Score (Heuristic v1)** is the value stored in the database
+The **Triage Priority Score (Heuristic v2)** is the value stored in the database
 field `fraud_risk_score`. It combines the model score with rule-based red flags
-(`apps/assessments/triage_heuristic_v1.json`).
+(`apps/assessments/triage_heuristic_v2.json`). Each assessment records the
+heuristic version that scored it.
+
+### Heuristic v2 (since 2026-12-08)
+
+v1's points were picked by hand. v2's are fitted on the older 75% of the Lumora
+claims: 10 points per doubling of the fraud rate a flag shows over the base rate,
+rounded to 5 and capped at 25. Flags with a lift under 1.5 get 0 points: staff still
+see them, but they add nothing and don't count towards the two-flag moderate minimum.
+`recent_policy_change` keeps its v1 points because Lumora has no endorsements.
+
+On the newest 25% of claims (`python manage.py benchmark_triage`, SIU capacity 1.6%),
+v2 beat v1 with every fraud model:
+
+| Model + rules | Precision v1 → v2 | Fraud $ found v1 → v2 | Moderate-or-high share v1 → v2 |
+|---|---|---|---|
+| Fraud model v1 | 54.4% → 54.4% | 25.3% → 28.6% | 17.9% → 14.7% |
+| v2 early stage | 67.7% → 71.3% | 25.8% → 29.2% | 17.2% → 14.3% |
+| v2 as the app picks the stage | 94.8% → 97.1% | 41.5% → 44.3% | 16.4% → 14.1% |
+
+The early-stage model alone still beats it (99.5% precision), so rule points cost
+precision on new claims; at the documents stage they find more fraud dollars. All
+figures are on synthetic data. To refit and compare:
+`python manage.py benchmark_triage --fit-out <file>`, or `--candidate <file>` to
+compare a hand-edited heuristic.
 
 - A **High Triage Priority** claim is one where the score crossed the review
   threshold. It is a review-prioritisation and routing signal. It is **not** a

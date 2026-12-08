@@ -306,7 +306,7 @@ On a test set of 37K claims (7% fraud):
 MAE about $1,816 against $1,930 for a median-by-cause-and-segment baseline. R² 0.50 against 0.42. The 10th–90th percentile range covers 75% of actual costs. It's trained on `log1p` because costs are right-skewed, and a **smearing factor (1.147)** corrects the bias when converting back from log space. Fraud claims are left out of training so they don't inflate estimates.
 
 **Q: What is the Triage Priority Score? Why not call it a fraud score?**
-It's the model score combined with rule-based red flags (`triage_heuristic_v1.json`: repeat vehicle +25, claimed amount over the vehicle price +25, new policy +20, theft without a police report +20, and so on), capped at 99. It means "review first", **not** "this is fraud". Only an investigator's recorded outcome (`fraud_outcome`) is a fraud finding. Customers never see a score. This matters for fairness and legal reasons: you can't deny a claim on a model score.
+It's the model score combined with rule-based red flags (`triage_heuristic_v2.json`, points fitted on Lumora training claims: claimed amount over the vehicle price +20, frequent claims +15, amount over the estimate +15, injury without a police report +15, repeat vehicle +10; flags that don't predict fraud, such as new policy, get 0 and are only shown), capped at 99. It means "review first", **not** "this is fraud". Only an investigator's recorded outcome (`fraud_outcome`) is a fraud finding. Customers never see a score. This matters for fairness and legal reasons: you can't deny a claim on a model score.
 
 **Q: How do you avoid data leakage?**
 - The total-loss model excludes `incident_severity`, because it nearly *is* the label.

@@ -84,6 +84,7 @@ Sizes are rough: S is about 1–2 days, M is about a week, L is two weeks or mor
 - Tune the weights against the Phase 3 benchmark, and record the version on each assessment as today.
 - Update the reason texts in `explain.py` (no FIR or IDV wording).
 - **Done when:** v2 beats v1 and the Lumora rules on the benchmark, and benign catastrophe and pileup claims don't flood the alert queue.
+- **Progress 2026-12-08:** `benchmark_triage` exists and writes `benchmark_report.json`. A first `triage_heuristic_v2.json` (v1's flags with points fitted on the training claims) beats v1 with every model and is live; see [TRIAGE_SCORE_ROLLOUT.md](TRIAGE_SCORE_ROLLOUT.md). The new US flags above are not added yet.
 
 ### Phase 5: US rating (L)
 - The rating formula, state rules and validator rules are in [US_POLICY_SPEC.md](US_POLICY_SPEC.md) §3–§5.

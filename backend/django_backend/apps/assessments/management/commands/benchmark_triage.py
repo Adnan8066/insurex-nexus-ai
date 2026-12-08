@@ -29,7 +29,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.assessments import triage_benchmark as tb
-from apps.assessments.fraud_rules import TRIAGE_HEURISTIC_LABEL, TRIAGE_HEURISTIC_VERSION
+from apps.assessments.fraud_rules import RED_FLAG_POINTS, TRIAGE_HEURISTIC_LABEL, TRIAGE_HEURISTIC_VERSION
 
 
 def _read_table(data_dir):
@@ -58,6 +58,11 @@ class Command(BaseCommand):
         parser.add_argument('--capacity', type=float, default=0.016, help='Share of claims SIU can review')
         parser.add_argument('--test-share', type=float, default=0.25,
                             help='Newest share of claims to test on; keep it equal to training')
+        parser.add_argument('--candidate', type=Path, default=None,
+                            help='Another heuristic JSON (like triage_heuristic_v2.json) to compare with the current one')
+        parser.add_argument('--fit-out', type=Path, default=None,
+                            help='Fit red-flag points on the training claims (never the test claims), write them '
+                                 'to this heuristic JSON, and compare it with the current one')
 
     def handle(self, *args, **options):
         from common import fraud_features as v1
@@ -116,6 +121,24 @@ class Command(BaseCommand):
             variants[name] = scores
             variants[f'{name}_plus_rules'] = tb.combined_scores(scores, flags)
 
+        candidate, fit_lifts = None, None
+        if options['fit_out']:
+            train = df.iloc[:cut]
+            points, fit_lifts = tb.fit_points(tb.lumora_red_flags(train, raw['claims']), train.is_claim_fraud.values)
+            for code, value in RED_FLAG_POINTS.items():
+                points.setdefault(code, value)  # flags Lumora can't measure keep their current points
+            candidate = _fitted_heuristic(points, fit_lifts, len(train))
+            options['fit_out'].write_text(json.dumps(candidate, indent=2) + '\n')
+            self.stdout.write(f"Fitted points on {len(train):,} training claims -> {options['fit_out']}")
+        elif options['candidate']:
+            candidate = json.loads(options['candidate'].read_text())
+        if candidate:
+            c_points = {code: int(v) for code, v in candidate['red_flag_points'].items()}
+            c_min = int(candidate['alert_min_red_flags'])
+            variants['rules_only_candidate'] = tb.combined_scores(np.zeros(len(test)), flags, c_points, c_min)
+            for name, scores in model_scores.items():
+                variants[f'{name}_plus_candidate'] = tb.combined_scores(scores, flags, c_points, c_min)
+
         report = {
             'data': str(data_dir),
             'heuristic_version': TRIAGE_HEURISTIC_VERSION,
@@ -134,6 +157,10 @@ class Command(BaseCommand):
         }
         if 'v2_app' in model_scores:
             report['v2_app_documents_share'] = round(float(has_documents.mean()), 4)
+        if candidate:
+            report['candidate'] = {'version': candidate.get('version'), 'red_flag_points': candidate['red_flag_points'],
+                                   'alert_min_red_flags': candidate['alert_min_red_flags'],
+                                   'training_lifts': fit_lifts}
         report['verdict'] = _verdict(report['variants'])
         report['benchmarked_at'] = datetime.now(timezone.utc).isoformat()
         report['seconds'] = round(time.time() - started, 1)
@@ -195,3 +222,22 @@ def _verdict(variants):
                      f"(precision {alone['precision']:.1%} -> {both['precision']:.1%}, "
                      f"fraud $ {alone['fraud_dollars_found_share']:.1%} -> {both['fraud_dollars_found_share']:.1%})")
     return lines
+
+
+def _fitted_heuristic(points, lifts, train_claims):
+    """A heuristic file in the format of triage_heuristic_v2.json, with points fitted by tb.fit_points."""
+    return {
+        'version': 'v2',
+        'label': 'Triage Priority Score (Heuristic v2)',
+        'description': (
+            'Review-priority points added to the model score. Fitted on the older 75% of the Lumora claims '
+            f'({train_claims:,}; the test claims were not used): 10 points per doubling of the fraud rate a '
+            f'flag shows over the base rate, rounded to 5, capped at {tb.MAX_FLAG_POINTS}; flags with a lift '
+            f'under {tb.MIN_FIT_LIFT} get 0 points and are shown but not scored. Flags Lumora cannot measure '
+            'keep their v1 points. A high score prioritises a claim for human review; it is not a finding of fraud.'),
+        'fitted_by': 'manage.py benchmark_triage --fit-out',
+        'training_lifts': lifts,
+        'alert_min_red_flags': 2,
+        'max_combined_score': 99.0,
+        'red_flag_points': dict(sorted(points.items(), key=lambda item: -item[1])),
+    }

@@ -1,7 +1,7 @@
 {
   "data": "D:\\InsureX Nexus AI\\backend\\data\\us\\lumora_full",
-  "heuristic_version": "v1",
-  "heuristic_label": "Triage Priority Score (Heuristic v1)",
+  "heuristic_version": "v2",
+  "heuristic_label": "Triage Priority Score (Heuristic v2)",
   "capacity": 0.016,
   "claims": 148020,
   "test_claims": 37005,
@@ -16,31 +16,31 @@
   },
   "flags": {
     "new_policy": {
-      "points": 20,
+      "points": 0,
       "share_of_claims": 0.0493,
       "fraud_rate": 0.1179,
       "lift": 1.68
     },
     "policy_ending": {
-      "points": 10,
+      "points": 0,
       "share_of_claims": 0.0467,
       "fraud_rate": 0.0677,
       "lift": 0.96
     },
     "late_report": {
-      "points": 10,
+      "points": 0,
       "share_of_claims": 0.0014,
       "fraud_rate": 0.1923,
       "lift": 2.74
     },
     "frequent_claims": {
-      "points": 20,
+      "points": 15,
       "share_of_claims": 0.0276,
       "fraud_rate": 0.093,
       "lift": 1.32
     },
     "repeat_vehicle": {
-      "points": 25,
+      "points": 10,
       "share_of_claims": 0.0522,
       "fraud_rate": 0.0957,
       "lift": 1.36
@@ -52,19 +52,19 @@
       "lift": 3.23
     },
     "amount_over_vehicle_price": {
-      "points": 25,
+      "points": 20,
       "share_of_claims": 0.048,
       "fraud_rate": 0.3026,
       "lift": 4.3
     },
     "theft_without_police_report": {
-      "points": 20,
+      "points": 0,
       "share_of_claims": 0.0008,
       "fraud_rate": 0.25,
       "lift": 3.56
     },
     "injury_without_police_report": {
-      "points": 10,
+      "points": 15,
       "share_of_claims": 0.0465,
       "fraud_rate": 0.2182,
       "lift": 3.1
@@ -72,25 +72,25 @@
   },
   "variants": {
     "rules_only": {
-      "roc_auc": 0.6489,
-      "pr_auc": 0.1442,
+      "roc_auc": 0.6374,
+      "pr_auc": 0.1451,
       "at_capacity": {
         "reviewed_claims": 592,
-        "precision": 0.277,
-        "recall": 0.0631,
-        "fraud_dollars_found_share": 0.1434,
-        "tied_at_cutoff": 636
+        "precision": 0.3142,
+        "recall": 0.0715,
+        "fraud_dollars_found_share": 0.1461,
+        "tied_at_cutoff": 638
       },
       "bands": {
         "high": {
-          "share_of_claims": 0.0032,
-          "fraud_rate": 0.3162,
-          "recall": 0.0142
+          "share_of_claims": 0.0002,
+          "fraud_rate": 0.5,
+          "recall": 0.0015
         },
         "moderate_or_high": {
-          "share_of_claims": 0.0846,
-          "fraud_rate": 0.2347,
-          "recall": 0.2826
+          "share_of_claims": 0.0759,
+          "fraud_rate": 0.2486,
+          "recall": 0.2684
         }
       },
       "claims_at_max_score": 0
@@ -120,28 +120,28 @@
       "claims_at_max_score": 121
     },
     "v1_plus_rules": {
-      "roc_auc": 0.862,
-      "pr_auc": 0.3433,
+      "roc_auc": 0.8764,
+      "pr_auc": 0.3568,
       "at_capacity": {
         "reviewed_claims": 592,
         "precision": 0.5439,
         "recall": 0.1238,
-        "fraud_dollars_found_share": 0.2529,
-        "tied_at_cutoff": 1005
+        "fraud_dollars_found_share": 0.286,
+        "tied_at_cutoff": 659
       },
       "bands": {
         "high": {
-          "share_of_claims": 0.0701,
-          "fraud_rate": 0.3957,
-          "recall": 0.3945
+          "share_of_claims": 0.0584,
+          "fraud_rate": 0.4371,
+          "recall": 0.3633
         },
         "moderate_or_high": {
-          "share_of_claims": 0.1794,
-          "fraud_rate": 0.2448,
-          "recall": 0.6248
+          "share_of_claims": 0.1473,
+          "fraud_rate": 0.2817,
+          "recall": 0.5902
         }
       },
-      "claims_at_max_score": 1005
+      "claims_at_max_score": 659
     },
     "v2_early": {
       "roc_auc": 0.9074,
@@ -168,28 +168,28 @@
       "claims_at_max_score": 323
     },
     "v2_early_plus_rules": {
-      "roc_auc": 0.8821,
-      "pr_auc": 0.4301,
+      "roc_auc": 0.8948,
+      "pr_auc": 0.4513,
       "at_capacity": {
         "reviewed_claims": 592,
-        "precision": 0.6774,
-        "recall": 0.1542,
-        "fraud_dollars_found_share": 0.2584,
-        "tied_at_cutoff": 944
+        "precision": 0.7128,
+        "recall": 0.1622,
+        "fraud_dollars_found_share": 0.2916,
+        "tied_at_cutoff": 699
       },
       "bands": {
         "high": {
-          "share_of_claims": 0.0752,
-          "fraud_rate": 0.4461,
-          "recall": 0.4775
+          "share_of_claims": 0.0651,
+          "fraud_rate": 0.4871,
+          "recall": 0.451
         },
         "moderate_or_high": {
-          "share_of_claims": 0.1725,
-          "fraud_rate": 0.2719,
-          "recall": 0.6674
+          "share_of_claims": 0.1435,
+          "fraud_rate": 0.3141,
+          "recall": 0.6413
         }
       },
-      "claims_at_max_score": 944
+      "claims_at_max_score": 699
     },
     "v2_documents": {
       "roc_auc": 0.9809,
@@ -216,28 +216,28 @@
       "claims_at_max_score": 0
     },
     "v2_documents_plus_rules": {
-      "roc_auc": 0.9638,
-      "pr_auc": 0.7593,
+      "roc_auc": 0.9703,
+      "pr_auc": 0.7964,
       "at_capacity": {
         "reviewed_claims": 592,
-        "precision": 0.9476,
-        "recall": 0.2157,
-        "fraud_dollars_found_share": 0.4145,
-        "tied_at_cutoff": 620
+        "precision": 0.9713,
+        "recall": 0.2211,
+        "fraud_dollars_found_share": 0.4425,
+        "tied_at_cutoff": 2
       },
       "bands": {
         "high": {
-          "share_of_claims": 0.0548,
-          "fraud_rate": 0.6972,
-          "recall": 0.5436
+          "share_of_claims": 0.0436,
+          "fraud_rate": 0.7618,
+          "recall": 0.4721
         },
         "moderate_or_high": {
-          "share_of_claims": 0.1652,
-          "fraud_rate": 0.3872,
-          "recall": 0.91
+          "share_of_claims": 0.1428,
+          "fraud_rate": 0.4436,
+          "recall": 0.9012
         }
       },
-      "claims_at_max_score": 620
+      "claims_at_max_score": 491
     },
     "v2_app": {
       "roc_auc": 0.9808,
@@ -264,28 +264,28 @@
       "claims_at_max_score": 0
     },
     "v2_app_plus_rules": {
-      "roc_auc": 0.9634,
-      "pr_auc": 0.7606,
+      "roc_auc": 0.9701,
+      "pr_auc": 0.7974,
       "at_capacity": {
         "reviewed_claims": 592,
-        "precision": 0.9476,
-        "recall": 0.2157,
-        "fraud_dollars_found_share": 0.4153,
-        "tied_at_cutoff": 622
+        "precision": 0.9713,
+        "recall": 0.2211,
+        "fraud_dollars_found_share": 0.4428,
+        "tied_at_cutoff": 2
       },
       "bands": {
         "high": {
-          "share_of_claims": 0.0554,
-          "fraud_rate": 0.7016,
-          "recall": 0.5532
+          "share_of_claims": 0.0443,
+          "fraud_rate": 0.7657,
+          "recall": 0.4825
         },
         "moderate_or_high": {
-          "share_of_claims": 0.1635,
-          "fraud_rate": 0.389,
-          "recall": 0.905
+          "share_of_claims": 0.1407,
+          "fraud_rate": 0.4476,
+          "recall": 0.8962
         }
       },
-      "claims_at_max_score": 622
+      "claims_at_max_score": 492
     }
   },
   "models": {
@@ -307,11 +307,11 @@
   },
   "v2_app_documents_share": 0.9754,
   "verdict": [
-    "v1: adding the red-flag points is worse at SIU capacity (precision 77.9% -> 54.4%, fraud $ 38.3% -> 25.3%)",
-    "v2_early: adding the red-flag points is worse at SIU capacity (precision 99.5% -> 67.7%, fraud $ 35.6% -> 25.8%)",
-    "v2_documents: adding the red-flag points is worse at SIU capacity (precision 100.0% -> 94.8%, fraud $ 30.6% -> 41.4%)",
-    "v2_app: adding the red-flag points is worse at SIU capacity (precision 100.0% -> 94.8%, fraud $ 31.8% -> 41.5%)"
+    "v1: adding the red-flag points is worse at SIU capacity (precision 77.9% -> 54.4%, fraud $ 38.3% -> 28.6%)",
+    "v2_early: adding the red-flag points is worse at SIU capacity (precision 99.5% -> 71.3%, fraud $ 35.6% -> 29.2%)",
+    "v2_documents: adding the red-flag points is mixed at SIU capacity (precision 100.0% -> 97.1%, fraud $ 30.6% -> 44.2%)",
+    "v2_app: adding the red-flag points is mixed at SIU capacity (precision 100.0% -> 97.1%, fraud $ 31.8% -> 44.3%)"
   ],
-  "benchmarked_at": "2026-12-08T05:04:11.327932+00:00",
-  "seconds": 59.4
+  "benchmarked_at": "2026-12-08T06:03:45.284122+00:00",
+  "seconds": 44.3
 }

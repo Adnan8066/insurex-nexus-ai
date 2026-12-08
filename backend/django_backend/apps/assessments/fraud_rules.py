@@ -23,7 +23,9 @@ AMOUNT_OVER_ESTIMATE_RATIO = Decimal('1.5')
 
 # The weights and thresholds live in a versioned file so every score can say which
 # rule version produced it. Change the numbers there and bump "version".
-_CONFIG_PATH = Path(__file__).with_name('triage_heuristic_v1.json')
+# v2 (points fitted on Lumora training claims) replaced the hand-picked v1 on 2026-12-08: it beat v1
+# with every fraud model on the held-out claims (manage.py benchmark_triage). v1 is in git history.
+_CONFIG_PATH = Path(__file__).with_name('triage_heuristic_v2.json')
 with _CONFIG_PATH.open(encoding='utf-8') as _config_file:
     _TRIAGE_CONFIG = json.load(_config_file)
 
@@ -48,10 +50,11 @@ def combined_fraud_score(model_score, flags):
     """Model probability (0-100) plus red-flag points, capped below 100.
 
     Two or more independent red flags lift the claim to at least the moderate
-    band, so a claim the model finds ordinary still gets reviewed.
+    band, so a claim the model finds ordinary still gets reviewed. A flag worth
+    0 points is shown to staff but does not count towards that minimum.
     """
     score = float(model_score or 0) + sum(flag.get('points', 0) for flag in flags)
-    if len(flags) >= ALERT_MIN_RED_FLAGS:
+    if sum(1 for flag in flags if flag.get('points', 0) > 0) >= ALERT_MIN_RED_FLAGS:
         score = max(score, float(FRAUD_MODERATE_THRESHOLD))
     return round(min(score, MAX_COMBINED_SCORE), 2)
 

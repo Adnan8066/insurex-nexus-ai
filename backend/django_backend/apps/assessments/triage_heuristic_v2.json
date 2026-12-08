@@ -1,0 +1,31 @@
+{
+  "version": "v2",
+  "label": "Triage Priority Score (Heuristic v2)",
+  "description": "Review-priority points added to the model score. Fitted on the older 75% of the Lumora claims (111,015; the test claims were not used): 10 points per doubling of the fraud rate a flag shows over the base rate, rounded to 5, capped at 25; flags with a lift under 1.5 get 0 points and are shown but not scored. Flags Lumora cannot measure keep their v1 points. A high score prioritises a claim for human review; it is not a finding of fraud.",
+  "fitted_by": "manage.py benchmark_triage --fit-out",
+  "training_lifts": {
+    "new_policy": 1.38,
+    "policy_ending": 0.86,
+    "late_report": 1.29,
+    "frequent_claims": 2.57,
+    "repeat_vehicle": 1.86,
+    "amount_over_estimate": 3.23,
+    "amount_over_vehicle_price": 4.38,
+    "theft_without_police_report": 1.09,
+    "injury_without_police_report": 3.05
+  },
+  "alert_min_red_flags": 2,
+  "max_combined_score": 99.0,
+  "red_flag_points": {
+    "amount_over_vehicle_price": 20,
+    "frequent_claims": 15,
+    "amount_over_estimate": 15,
+    "injury_without_police_report": 15,
+    "recent_policy_change": 15,
+    "repeat_vehicle": 10,
+    "new_policy": 0,
+    "policy_ending": 0,
+    "late_report": 0,
+    "theft_without_police_report": 0
+  }
+}

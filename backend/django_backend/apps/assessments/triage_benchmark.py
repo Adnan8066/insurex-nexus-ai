@@ -88,18 +88,47 @@ def lumora_red_flags(features, claims):
     return flags.fillna(False).astype(bool)
 
 
-def combined_scores(model_scores, flags, points=None):
+def combined_scores(model_scores, flags, points=None, alert_min_red_flags=None):
     """fraud_rules.combined_fraud_score for many claims at once.
 
     `model_scores`: 0-100 model scores (zeros for rules alone). `flags`: frame from lumora_red_flags.
+    `points` and `alert_min_red_flags` default to the app's current heuristic; pass another
+    heuristic's values to score with it instead. As in the app, only flags worth points count
+    towards the minimum.
     """
     points = RED_FLAG_POINTS if points is None else points
+    alert_min = ALERT_MIN_RED_FLAGS if alert_min_red_flags is None else alert_min_red_flags
     weights = np.array([points.get(code, 0) for code in flags.columns], dtype=float)
     matrix = flags.values.astype(float)
     score = np.asarray(model_scores, dtype=float) + matrix @ weights
-    enough_flags = matrix.sum(axis=1) >= ALERT_MIN_RED_FLAGS
-    score = np.where(enough_flags, np.maximum(score, float(FRAUD_MODERATE_THRESHOLD)), score)
+    if alert_min:
+        enough_flags = (matrix @ (weights > 0)) >= alert_min
+        score = np.where(enough_flags, np.maximum(score, float(FRAUD_MODERATE_THRESHOLD)), score)
     return np.round(np.minimum(score, MAX_COMBINED_SCORE), 2)
+
+
+# Fitting a heuristic from data: a flag's points grow with how much more often flagged claims are
+# fraud than the base rate (lift). Points = 10 x log2(lift), rounded to 5, between 0 and 25; flags
+# with a lift under MIN_FIT_LIFT get 0 points. 10 points per doubling keeps the v1 scale.
+MIN_FIT_LIFT = 1.5
+POINTS_PER_DOUBLING = 10
+MAX_FLAG_POINTS = 25
+
+
+def fit_points(flags, y):
+    """Red-flag points from the lift each flag shows in (training) claims with labels `y`."""
+    base = float(np.mean(y))
+    points, lifts = {}, {}
+    for code in flags.columns:
+        mask = flags[code].values
+        if not mask.any() or base == 0:
+            points[code], lifts[code] = 0, None
+            continue
+        lift = float(np.mean(y[mask])) / base
+        lifts[code] = round(lift, 2)
+        raw = POINTS_PER_DOUBLING * np.log2(lift) if lift >= MIN_FIT_LIFT else 0.0
+        points[code] = int(min(MAX_FLAG_POINTS, max(0, 5 * round(raw / 5))))
+    return points, lifts
 
 
 def scaled_scores(probabilities, scale):

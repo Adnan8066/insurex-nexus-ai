@@ -35,8 +35,21 @@ class CombinedScoresTests(SimpleTestCase):
         np.testing.assert_allclose(tb.combined_scores(model, flags), expected)
 
     def test_rules_alone_use_a_zero_model_score(self):
-        flags = pd.DataFrame([[True, False], [True, True], [False, False]], columns=['late_report', 'policy_ending'])
-        self.assertEqual(list(tb.combined_scores(np.zeros(3), flags)), [10.0, 30.0, 0.0])
+        flags = pd.DataFrame([[True, False], [True, True], [False, False]], columns=['a', 'b'])
+        points = {'a': 10, 'b': 5}
+        self.assertEqual(list(tb.combined_scores(np.zeros(3), flags, points, 2)), [10.0, 30.0, 0.0])
+
+    def test_unscored_flags_do_not_count_towards_the_minimum(self):
+        flags = pd.DataFrame([[True, True]], columns=['a', 'b'])
+        self.assertEqual(list(tb.combined_scores(np.array([5.0]), flags, {'a': 10, 'b': 0}, 2)), [15.0])
+
+    def test_fit_points_follow_the_lift(self):
+        y = np.array([1] * 10 + [0] * 90)                       # base rate 10%
+        strong = np.array([True] * 8 + [False] * 2 + [True] * 2 + [False] * 88)   # 80% fraud: lift 8
+        weak = np.array([True] * 1 + [False] * 9 + [True] * 9 + [False] * 81)     # 10% fraud: lift 1
+        points, lifts = tb.fit_points(pd.DataFrame({'strong': strong, 'weak': weak}), y)
+        self.assertEqual(lifts, {'strong': 8.0, 'weak': 1.0})
+        self.assertEqual(points, {'strong': 25, 'weak': 0})  # 10 x log2(8) = 30, capped at 25
 
     def test_scaled_scores_match_the_app_scale(self):
         scale = {'moderate_probability': 0.6, 'high_probability': 0.9, 'moderate_score': 30, 'high_score': 65}

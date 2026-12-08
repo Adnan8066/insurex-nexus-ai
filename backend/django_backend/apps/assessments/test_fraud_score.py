@@ -12,17 +12,18 @@ class CombinedFraudScoreTests(SimpleTestCase):
         self.assertEqual(combined_fraud_score(23.6, []), 23.6)
 
     def test_flags_add_their_points(self):
-        score = combined_fraud_score(23.6, [flag('repeat_vehicle'), flag('new_policy')])
-        self.assertEqual(score, 68.6)
+        codes = ['amount_over_vehicle_price', 'frequent_claims', 'amount_over_estimate']
+        score = combined_fraud_score(23.6, [flag(code) for code in codes])
+        self.assertEqual(score, round(23.6 + sum(RED_FLAG_POINTS[code] for code in codes), 2))
         self.assertEqual(fraud_risk_band(score), 'high')
 
     def test_two_flags_reach_at_least_moderate_even_with_low_model_score(self):
-        score = combined_fraud_score(0.0, [flag('late_report'), flag('late_report')])
-        self.assertGreaterEqual(score, 30)
+        score = combined_fraud_score(0.0, [{'code': 'a', 'points': 5}, {'code': 'b', 'points': 5}])
+        self.assertEqual(score, 30)
         self.assertEqual(fraud_risk_band(score), 'medium')
 
     def test_single_flag_does_not_lift_low_score_to_moderate(self):
-        self.assertEqual(combined_fraud_score(5.0, [flag('late_report')]), 15.0)
+        self.assertEqual(combined_fraud_score(5.0, [{'code': 'a', 'points': 10}]), 15.0)
 
     def test_score_never_reaches_certainty(self):
         flags = [flag(code) for code in RED_FLAG_POINTS]

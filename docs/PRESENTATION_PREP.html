@@ -175,7 +175,7 @@ ol.steps li{margin:0 0 10px}
 <div class="grid2" style="margin-top:28px">
 <div>
 <h3>Triage Priority Score</h3>
-<p>The model score plus red-flag points from <code>triage_heuristic_v1.json</code>: repeat vehicle +25, amount over vehicle price +25, new policy +20, frequent claims +20, theft without police report +20, and smaller ones. Capped at 99. Bands: low &lt; 30, medium 30–65, high &gt; 65. It means <b>review first</b>, never "this is fraud".</p>
+<p>The model score plus red-flag points from <code>triage_heuristic_v2.json</code> (points fitted on Lumora training claims): amount over vehicle price +20, frequent claims +15, amount over estimate +15, injury without police report +15, repeat vehicle +10; weak flags get 0 and are only shown. Capped at 99. Bands: low &lt; 30, medium 30–65, high &gt; 65. It means <b>review first</b>, never "this is fraud".</p>
 <h3>Repair cost</h3>
 <p>MAE $1,816 vs $1,930 for "median by cause and segment"; R² 0.50 vs 0.42. The 10–90% range contains 75% of real costs. Trained on log(cost) because costs are skewed; a smearing factor of 1.147 fixes the bias when converting back. Fraud claims are left out of training so they don't inflate estimates.</p>
 </div>

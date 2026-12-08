@@ -25,7 +25,7 @@ from ml_service import (
 )
 from .explain import explain_assessment
 from .fraud_rules import (
-    ALERT_MIN_RED_FLAGS, TRIAGE_HEURISTIC_VERSION, combined_fraud_score, connected_claims, red_flags,
+    TRIAGE_HEURISTIC_VERSION, combined_fraud_score, connected_claims, red_flags,
 )
 from common.permissions import IsStaffMember
 from common.params import parse_int
@@ -175,7 +175,8 @@ def _sync_fraud_alert(claim, assessment):
         for field, value in model_fields.items():
             setattr(alert, field, value)
         alert.save()
-    elif assessment.risk_level != 'low' or len(assessment.behavioral_indicators or []) >= ALERT_MIN_RED_FLAGS:
+    # Two or more scored red flags already lift the score to the moderate band (combined_fraud_score).
+    elif assessment.risk_level != 'low':
         FraudAlert.objects.create(claim=claim, **model_fields)
 
 
@@ -220,7 +221,8 @@ def detect_fraud_internal(claim):
     result['level'] = fraud_risk_band(score)
     result['red_flags'] = flags
     result['behavioral'] = [flag['message'] for flag in flags]
-    result['factors'] = [f"{flag['message']} (+{flag['points']} points)" for flag in flags] + list(result.get('factors') or [])
+    result['factors'] = [f"{flag['message']} (+{flag['points']} points)" if flag['points']
+                         else f"{flag['message']} (noted, not scored)" for flag in flags] + list(result.get('factors') or [])
     result['network'] = connected_claims(claim)
     result['heuristic_version'] = TRIAGE_HEURISTIC_VERSION
     return result
