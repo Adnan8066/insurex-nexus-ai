@@ -96,13 +96,15 @@ CUSTOMERS = [
              'model': 'F-150 XLT', 'year': 2022, 'color': 'Rapid Red', 'purchase': (2022, 6, 4),
              'price': 48500, 'fuel': 'gasoline', 'transmission': 'automatic', 'engine': '3.5', 'body': 'Pickup',
              'mileage': 41800, 'policy': 'DEMO-POL-0003', 'start_days_ago': 200, 'premium': 1940,
-             'deductible': 500, 'pip': 0},
+             'deductible': 500, 'pip': 0,
+             'bi': '25/50', 'pd': 25000, 'umbi': None, 'medpay': 0},
             # Bought in 2024; insured with us only 55 days ago after switching carriers.
             {'plate': 'RKT 6612', 'state': 'GA', 'vin': '1GNDEM00000000004', 'make': 'Chevrolet',
              'model': 'Tahoe LT', 'year': 2024, 'color': 'Black', 'purchase': (2024, 2, 10),
              'price': 64200, 'fuel': 'gasoline', 'transmission': 'automatic', 'engine': '5.3', 'body': 'SUV',
              'mileage': 33600, 'policy': 'DEMO-POL-0004', 'start_days_ago': 55, 'premium': 2860,
-             'deductible': 500, 'pip': 0},
+             'deductible': 500, 'pip': 0,
+             'bi': '25/50', 'pd': 25000, 'umbi': None, 'medpay': 0},
         ],
     },
     {
@@ -195,29 +197,31 @@ CLAIMS = [
     },
     {
         'number': 'DEMO-CLM-0003', 'plate': 'RKT 6612',
-        'story': 'Claim 8 days after the policy started, reported 41 days late; damage looks old',
+        'story': 'Claim 8 days after the policy started, reported 41 days late; bill includes older rusted damage',
         'incident_days_ago': 47, 'incident_time': (21, 30), 'type': IncidentType.COLLISION,
         'severity': IncidentSeverity.MAJOR, 'vehicles_involved': 1,
         'location': 'I-285 near the Moreland Ave exit, Atlanta, GA', 'lat': '33.661800', 'lon': '-84.349400',
-        'police_report': False, 'claim_amount': 14800, 'estimate': 14200, 'priority': ClaimPriority.HIGH,
+        'police_report': False, 'claim_amount': 23600, 'estimate': 14200, 'priority': ClaimPriority.HIGH,
         'description': 'Hit the median barrier at night on I-285. Front bumper, grille, hood and radiator damaged. '
-                       'I was traveling for work, so I could not report the claim earlier.',
+                       'I was traveling for work, so I could not report the claim earlier. My claim also covers '
+                       'rust repair on the hood and fenders.',
         'adjuster': None,
         'steps': [
             (ClaimStatus.SUBMITTED, 6, 19, 'customer', 'Claim submitted'),
         ],
-        'notes': [('employee', 'Appraiser reports surface rust on the dented panels, which suggests the damage is '
-                               'older than 6 weeks.', True)],
+        'notes': [('employee', 'Shop estimate is $14,200 against $23,600 claimed. Appraiser reports surface rust on the '
+                               'dented panels, which suggests part of the damage is older than 6 weeks.', True)],
     },
     {
         'number': 'DEMO-CLM-0004', 'plate': 'RKT 6612',
-        'story': 'Night-time theft with no police report, on the same new-policy SUV a month after its damage claim',
+        'story': 'Night-time theft with no police report, claimed above the price paid, a month after a damage claim on the same SUV',
         'incident_days_ago': 9, 'incident_time': (2, 40), 'type': IncidentType.THEFT,
         'severity': IncidentSeverity.TOTAL_LOSS, 'vehicles_involved': 1,
         'location': 'Apartment parking lot, 880 Glenwood Avenue SE, Atlanta, GA', 'lat': '33.740600',
         'lon': '-84.358900',
-        'police_report': False, 'claim_amount': 58500, 'estimate': 58500, 'priority': ClaimPriority.CRITICAL,
+        'police_report': False, 'claim_amount': 71900, 'estimate': 71900, 'priority': ClaimPriority.CRITICAL,
         'description': 'The SUV was parked in my apartment lot overnight and was gone at 6 am. I have both key fobs. '
+                       'The claim includes $13,400 of aftermarket upgrades (lift kit, wheels, sound system). '
                        'I have not filed a police report yet because I was told to wait a day in case it was towed.',
         'adjuster': 'employee',
         'steps': [
@@ -489,7 +493,12 @@ class Command(BaseCommand):
                 'payment_frequency': PaymentFrequency.ANNUAL, 'auto_renew': True, 'vehicle': vehicle,
                 'coverage': {'policy_plan': FULL_COVERAGE_PLAN,
                              'limits': {'bodily_injury': '100/300', 'property_damage': 100000},
-                             'actual_cash_value': acv, 'demo': True},
+                             'actual_cash_value': acv, 'demo': True,
+                             'us_auto': {'source': 'demo', 'state': v['state'], 'bi': v.get('bi', '100/300'),
+                                         'pd': v.get('pd', 100000), 'umbi': v.get('umbi', '100/300'),
+                                         'pip': v['pip'], 'medpay': v.get('medpay', 5000),
+                                         'coll_deductible': v['deductible'], 'comp_deductible': v['deductible'],
+                                         'rental': True, 'towing': True, 'glass0': True}},
             })
             PolicyCoverage.objects.update_or_create(policy=policy, defaults={
                 'liability': Decimal('300000'), 'collision': Decimal(acv), 'comprehensive': Decimal(acv),

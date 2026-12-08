@@ -286,7 +286,7 @@ export function AIAssessment() {
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-extrabold text-gray-900">
-                    {Math.round(fraudRiskScore)}%
+                    {Math.round(fraudRiskScore)}<span className="text-sm font-medium text-gray-400">/100</span>
                   </span>
                   <Badge variant={fraudRisk.variant}>
                     {fraudRisk.label}

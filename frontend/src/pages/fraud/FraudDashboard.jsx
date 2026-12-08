@@ -179,7 +179,7 @@ export function FraudDashboard() {
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Average Triage Priority Score</p>
-            <p className="text-2xl font-black text-gray-900 mt-1">{avgRiskScore}%</p>
+            <p className="text-2xl font-black text-gray-900 mt-1">{avgRiskScore}<span className="text-sm font-medium text-gray-400">/100</span></p>
             <span className="text-xs text-gray-500">Across {alerts.length} alerts</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -269,7 +269,7 @@ export function FraudDashboard() {
                               { high: 'text-red-600', medium: 'text-amber-600', low: 'text-emerald-600' }[fraudRiskLevel(alert.risk_score)]
                             )}
                           >
-                            {Math.round(Number(alert.risk_score) || 0)}%
+                            {Math.round(Number(alert.risk_score) || 0)}<span className="text-sm font-medium text-gray-400">/100</span>
                           </span>
                           <Badge
                             variant={
@@ -387,7 +387,7 @@ export function FraudDashboard() {
               <div className="text-right">
                 <span className="text-xs font-semibold text-gray-500 uppercase block" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score</span>
                 <span className="text-3xl font-black text-red-600">
-                  {Math.round(Number(selectedAlert.risk_score) || 0)}%
+                  {Math.round(Number(selectedAlert.risk_score) || 0)}<span className="text-sm font-medium text-gray-400">/100</span>
                 </span>
               </div>
             </div>

@@ -30,7 +30,7 @@ import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ConfirmDialog } from '../../components/ui/Modal'
-import { Select } from '../../components/forms/FormFields'
+import { Input, Select } from '../../components/forms/FormFields'
 import { Alert } from '../../components/ui/Alert'
 import { LoadingState } from '../../components/ui/LoadingSpinner'
 import { ScoreExplanation } from '../../components/ai/ScoreExplanation'
@@ -203,7 +203,7 @@ export function ClaimDetails() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [assignmentOptions, setAssignmentOptions] = useState({ agents: [], investigators: [] })
-  const [assignmentForm, setAssignmentForm] = useState({ adjuster: '', investigator: '' })
+  const [assignmentForm, setAssignmentForm] = useState({ adjuster: '', investigator: '', adjusterReason: '' })
   const [savingAssignment, setSavingAssignment] = useState(false)
 
   const refreshClaim = async () => {
@@ -213,6 +213,7 @@ export function ClaimDetails() {
     setAssignmentForm({
       adjuster: String(result.assignedAdjusterId || ''),
       investigator: String(result.assignedInvestigatorId || ''),
+      adjusterReason: '',
     })
   }
 
@@ -310,7 +311,7 @@ export function ClaimDetails() {
         if (!cancelled) {
           setClaim(res)
           setStatusDraft(res.status)
-          setAssignmentForm({ adjuster: String(res.assignedAdjusterId || ''), investigator: String(res.assignedInvestigatorId || '') })
+          setAssignmentForm({ adjuster: String(res.assignedAdjusterId || ''), investigator: String(res.assignedInvestigatorId || ''), adjusterReason: '' })
         }
       } catch (err) {
         if (!cancelled) {
@@ -329,7 +330,7 @@ export function ClaimDetails() {
     setSavingAssignment(true)
     setError('')
     try {
-      if (kind === 'adjuster') await claimService.assignAdjuster(id, Number(assignmentForm.adjuster))
+      if (kind === 'adjuster') await claimService.assignAdjuster(id, Number(assignmentForm.adjuster), assignmentForm.adjusterReason.trim())
       if (kind === 'investigator') await claimService.assignInvestigator(id, Number(assignmentForm.investigator))
       await refreshClaim()
     } catch (err) {
@@ -659,7 +660,10 @@ export function ClaimDetails() {
                       ].map(({ key, label, options }) => (
                         <div key={key} className="space-y-2">
                           <Select label={label} value={assignmentForm[key]} onChange={(event) => setAssignmentForm((current) => ({ ...current, [key]: event.target.value }))} options={options.map((item) => ({ value: String(item.id), label: item.name || item.email }))} placeholder={`Select ${label.toLowerCase()}`} />
-                          <Button size="sm" disabled={!assignmentForm[key] || savingAssignment} onClick={() => saveAssignment(key)}>Save</Button>
+                          {key === 'adjuster' && (
+                            <Input label="Reason for assignment" placeholder="e.g. Routing advice, workload balance" value={assignmentForm.adjusterReason} onChange={(event) => setAssignmentForm((current) => ({ ...current, adjusterReason: event.target.value }))} />
+                          )}
+                          <Button size="sm" disabled={!assignmentForm[key] || (key === 'adjuster' && !assignmentForm.adjusterReason.trim()) || savingAssignment} onClick={() => saveAssignment(key)}>Save</Button>
                         </div>
                       ))}
                     </div>
@@ -762,7 +766,7 @@ export function ClaimDetails() {
                       </div>
                       <div className="p-4 bg-amber-50/70 border border-amber-100 rounded-xl">
                         <span className="text-xs font-semibold text-amber-700 uppercase" title="Ranks claims for human review. It does not confirm fraud.">Triage Priority Score</span>
-                        <div className="text-2xl font-bold text-amber-800 mt-1">{claim.aiAssessment.fraudRiskScore}%</div>
+                        <div className="text-2xl font-bold text-amber-800 mt-1">{Math.round(Number(claim.aiAssessment.fraudRiskScore) || 0)}<span className="text-sm font-medium text-gray-400">/100</span></div>
                       </div>
                       <div className="p-4 bg-purple-50/70 border border-purple-100 rounded-xl">
                         <span className="text-xs font-semibold text-purple-700 uppercase">Total Loss Prob.</span>

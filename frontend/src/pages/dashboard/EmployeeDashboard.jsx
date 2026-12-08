@@ -417,7 +417,7 @@ export function EmployeeDashboard() {
                             )}
                           </div>
                           <div className="text-right flex-shrink-0">
-                            <span className="text-lg font-bold text-gray-900">{Math.round(alert.fraudRiskScore)}%</span>
+                            <span className="text-lg font-bold text-gray-900">{Math.round(alert.fraudRiskScore)}<span className="text-sm font-medium text-gray-400">/100</span></span>
                           </div>
                         </div>
                       </Link>
